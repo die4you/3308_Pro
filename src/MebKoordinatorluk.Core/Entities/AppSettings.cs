@@ -40,6 +40,13 @@ public class AppSettings
     public string SecondMidtermEndDate { get; set; } = $"{DateTime.Now.Year + 1}-04-16";
 
     /// <summary>
+    /// Çalışma zamanında veritabanından yüklenen resmî ve dinî bayram tatilleri kümesi.
+    /// </summary>
+    public HashSet<DateTime> PublicHolidays { get; set; } = [];
+
+    public bool IsPublicHoliday(DateTime date) => PublicHolidays.Contains(date.Date);
+
+    /// <summary>
     /// Verilen tarih aralığının (örn. bir hafta veya geçiş günleri) 1. veya 2. ara tatil ile çakışıp çakışmadığını kontrol eder.
     /// </summary>
     public bool OverlapsWithMidtermBreak(DateTime rangeStart, DateTime rangeEnd)

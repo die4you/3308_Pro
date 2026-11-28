@@ -20,6 +20,7 @@ public class DocumentsView : UserControl
     private readonly IStudentRepository _studentRepo;
     private readonly IFieldRepository _fieldRepo;
     private readonly ISettingRepository? _settingRepo;
+    private readonly IHolidayRepository? _holidayRepo;
 
     private AppSettings _settings = new();
     private List<Teacher> _allTeachers = [];
@@ -54,7 +55,8 @@ public class DocumentsView : UserControl
         IEnterpriseRepository enterpriseRepo,
         IStudentRepository studentRepo,
         IFieldRepository fieldRepo,
-        ISettingRepository? settingRepo = null)
+        ISettingRepository? settingRepo = null,
+        IHolidayRepository? holidayRepo = null)
     {
         _docRepo = docRepo;
         _teacherRepo = teacherRepo;
@@ -62,6 +64,7 @@ public class DocumentsView : UserControl
         _studentRepo = studentRepo;
         _fieldRepo = fieldRepo;
         _settingRepo = settingRepo;
+        _holidayRepo = holidayRepo;
 
         InitializeComponent();
         LoadDataAsync();
@@ -639,6 +642,11 @@ public class DocumentsView : UserControl
         {
             _settings = await _settingRepo.GetAppSettingsAsync();
         }
+        if (_holidayRepo != null)
+        {
+            var holidays = await _holidayRepo.GetAllAsync();
+            _settings.PublicHolidays = holidays.Select(h => h.Date.Date).ToHashSet();
+        }
         _allTeachers = (await _teacherRepo.GetAllAsync()).OrderBy(t => t.FullName).ToList();
         _allEnterprises = (await _enterpriseRepo.GetAllAsync()).OrderBy(e => e.Name).ToList();
         _allStudents = (await _studentRepo.GetAllAsync()).ToList();
@@ -807,6 +815,10 @@ public class DocumentsView : UserControl
             if (!string.IsNullOrWhiteSpace(selectedTeacher) && !t.FullName.Equals(selectedTeacher, StringComparison.OrdinalIgnoreCase))
                 continue;
 
+            // Görev formundaki ziyaret tarihlerine göre tatil ve geçiş haftası kontrolü
+            var rawVisitDates = CoordinatorDocsView.GetMonthlyVisitDates(ent, t, p.Students, _selectedMonth);
+            var visitDates = CoordinatorDocsView.GetMonthlyVisitDates(ent, t, p.Students, _selectedMonth, _settings, _settings.PublicHolidays);
+
             // MESEM ve ara tatil tespiti: MESEM öğrencileri ara tatilde de işletmeye devam eder
             bool isMesemPair = p.Students.Any(s => FeeCalculator.IsMesem(s, null));
             bool isTransStartBreak = !isMesemPair && hasTransStart && IsWeekInMidtermBreak(startGrp);
@@ -816,8 +828,16 @@ public class DocumentsView : UserControl
             bool isW4Break = !isMesemPair && IsWeekInMidtermBreak(w4Grp);
             bool isTransEndBreak = !isMesemPair && hasTransEnd && IsWeekInMidtermBreak(endGrp);
 
-            // Görev formundaki ziyaret tarihlerine göre geçiş haftasında görev kontrolü
-            var visitDates = CoordinatorDocsView.GetMonthlyVisitDates(ent, t, p.Students, _selectedMonth);
+            // Resmî tatil / bayram nedeniyle o hafta hiç görevi kalmayan haftaları tespit et (Örgün + MESEM)
+            bool isW1Holiday = w1Grp != null && rawVisitDates.Any(d => d.Day >= w1Grp.StartDay && d.Day <= w1Grp.EndDay) && !visitDates.Any(d => d.Day >= w1Grp.StartDay && d.Day <= w1Grp.EndDay);
+            bool isW2Holiday = w2Grp != null && rawVisitDates.Any(d => d.Day >= w2Grp.StartDay && d.Day <= w2Grp.EndDay) && !visitDates.Any(d => d.Day >= w2Grp.StartDay && d.Day <= w2Grp.EndDay);
+            bool isW3Holiday = w3Grp != null && rawVisitDates.Any(d => d.Day >= w3Grp.StartDay && d.Day <= w3Grp.EndDay) && !visitDates.Any(d => d.Day >= w3Grp.StartDay && d.Day <= w3Grp.EndDay);
+            bool isW4Holiday = w4Grp != null && rawVisitDates.Any(d => d.Day >= w4Grp.StartDay && d.Day <= w4Grp.EndDay) && !visitDates.Any(d => d.Day >= w4Grp.StartDay && d.Day <= w4Grp.EndDay);
+
+            bool isW1Exempt = isW1Break || isW1Holiday;
+            bool isW2Exempt = isW2Break || isW2Holiday;
+            bool isW3Exempt = isW3Break || isW3Holiday;
+            bool isW4Exempt = isW4Break || isW4Holiday;
 
             bool hasDutyTransStart = hasTransStart && startGrp != null && !isTransStartBreak &&
                 visitDates.Any(d => d.Day >= startGrp.StartDay && d.Day <= startGrp.EndDay);
@@ -827,19 +847,19 @@ public class DocumentsView : UserControl
 
             var rec = _currentMonthRecords.FirstOrDefault(r => r.TeacherId == t.Id && r.EnterpriseId == ent.Id);
             bool transS = hasDutyTransStart && (rec?.TransitionStartDelivered ?? false);
-            bool w1 = !isW1Break && (rec?.Week1Delivered ?? false);
-            bool w2 = !isW2Break && (rec?.Week2Delivered ?? false);
-            bool w3 = !isW3Break && (rec?.Week3Delivered ?? false);
-            bool w4 = !isW4Break && (rec?.Week4Delivered ?? false);
+            bool w1 = !isW1Exempt && (rec?.Week1Delivered ?? false);
+            bool w2 = !isW2Exempt && (rec?.Week2Delivered ?? false);
+            bool w3 = !isW3Exempt && (rec?.Week3Delivered ?? false);
+            bool w4 = !isW4Exempt && (rec?.Week4Delivered ?? false);
             bool transE = hasDutyTransEnd && (rec?.TransitionEndDelivered ?? false);
             bool monthly = rec?.MonthlyReportDelivered ?? false;
             bool att = rec?.AttendanceSheetDelivered ?? false;
 
             int pairExpected = (hasDutyTransStart ? 1 : 0)
-                             + (!isW1Break ? 1 : 0)
-                             + (!isW2Break ? 1 : 0)
-                             + (!isW3Break ? 1 : 0)
-                             + (!isW4Break ? 1 : 0)
+                             + (!isW1Exempt ? 1 : 0)
+                             + (!isW2Exempt ? 1 : 0)
+                             + (!isW3Exempt ? 1 : 0)
+                             + (!isW4Exempt ? 1 : 0)
                              + (hasDutyTransEnd ? 1 : 0)
                              + 2;
             totalExpectedDocs += pairExpected;
@@ -891,25 +911,33 @@ public class DocumentsView : UserControl
                 }
             }
 
-            // Ara tatildeki haftaları pasifleştir (— ve kilitli)
-            if (isW1Break && _grid.Columns.Contains("colW1"))
+            // Ara tatil veya resmî tatil nedeniyle muaf olan haftaları pasifleştir (— ve kilitli)
+            if (isW1Exempt && _grid.Columns.Contains("colW1"))
             {
-                addedRow.Cells["colW1"] = CreateExemptCell("Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW1"] = CreateExemptCell(isW1Break
+                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
+                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
                 addedRow.Cells["colW1"].ReadOnly = true;
             }
-            if (isW2Break && _grid.Columns.Contains("colW2"))
+            if (isW2Exempt && _grid.Columns.Contains("colW2"))
             {
-                addedRow.Cells["colW2"] = CreateExemptCell("Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW2"] = CreateExemptCell(isW2Break
+                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
+                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
                 addedRow.Cells["colW2"].ReadOnly = true;
             }
-            if (isW3Break && _grid.Columns.Contains("colW3"))
+            if (isW3Exempt && _grid.Columns.Contains("colW3"))
             {
-                addedRow.Cells["colW3"] = CreateExemptCell("Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW3"] = CreateExemptCell(isW3Break
+                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
+                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
                 addedRow.Cells["colW3"].ReadOnly = true;
             }
-            if (isW4Break && _grid.Columns.Contains("colW4"))
+            if (isW4Exempt && _grid.Columns.Contains("colW4"))
             {
-                addedRow.Cells["colW4"] = CreateExemptCell("Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW4"] = CreateExemptCell(isW4Break
+                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
+                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
                 addedRow.Cells["colW4"].ReadOnly = true;
             }
 

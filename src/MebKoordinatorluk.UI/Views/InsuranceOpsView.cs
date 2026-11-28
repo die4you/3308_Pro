@@ -44,14 +44,14 @@ public class InsuranceOpsView : UserControl
 
     // Toplu İşe Giriş/Çıkış Tarihi Kontrolleri
     private RadioButton _rbApplyEntry = null!;
-    private DateTimePicker _dtpBulkEntry = null!;
+    private Common.SmartDatePicker _dtpBulkEntry = null!;
     private RadioButton _rbApplyExit = null!;
-    private DateTimePicker _dtpBulkExit = null!;
+    private Common.SmartDatePicker _dtpBulkExit = null!;
     private CheckBox _chkSelectAll = null!;
 
     // İSG Toplu Sertifika Kontrolleri
     private ComboBox? _cmbBulkIsgStatus;
-    private DateTimePicker? _dtpBulkIsgDate;
+    private Common.SmartDatePicker? _dtpBulkIsgDate;
     private TextBox? _txtBulkIsgCertNo;
     private CheckBox? _chkIsgDocPrinted;
     private Button? _btnApplyIsgBulk;
@@ -1153,11 +1153,10 @@ public class InsuranceOpsView : UserControl
                 Cursor = Cursors.Hand
             };
 
-            _dtpBulkEntry = new DateTimePicker
+            _dtpBulkEntry = new Common.SmartDatePicker
             {
-                Format = DateTimePickerFormat.Short,
                 Value = SgkDateValidator.GetDefaultSgkEntryDate(DateTime.Today),
-                Width = 110,
+                Width = 118,
                 Font = new Font("Segoe UI", 9f),
                 Margin = new Padding(0, 3, 16, 0),
                 Enabled = true
@@ -1174,11 +1173,10 @@ public class InsuranceOpsView : UserControl
                 Cursor = Cursors.Hand
             };
 
-            _dtpBulkExit = new DateTimePicker
+            _dtpBulkExit = new Common.SmartDatePicker
             {
-                Format = DateTimePickerFormat.Short,
                 Value = DateTime.Today,
-                Width = 110,
+                Width = 118,
                 Font = new Font("Segoe UI", 9f),
                 Margin = new Padding(0, 3, 16, 0),
                 Enabled = false
@@ -1325,11 +1323,10 @@ public class InsuranceOpsView : UserControl
                 Margin = new Padding(0, 6, 4, 0)
             };
 
-            _dtpBulkIsgDate = new DateTimePicker
+            _dtpBulkIsgDate = new Common.SmartDatePicker
             {
-                Format = DateTimePickerFormat.Short,
                 Value = DateTime.Today,
-                Width = 110,
+                Width = 118,
                 Font = new Font("Segoe UI", 9f),
                 Margin = new Padding(0, 3, 16, 0)
             };
@@ -3727,9 +3724,8 @@ public class InsuranceOpsView : UserControl
             Font = new Font("Segoe UI", 9f, FontStyle.Bold)
         };
 
-        var dtp = new DateTimePicker
+        var dtp = new Common.SmartDatePicker
         {
-            Format = DateTimePickerFormat.Short,
             Value = student.SgkExitDate ?? DateTime.Today,
             Location = new Point(175, 68),
             Width = 125,
@@ -3854,9 +3850,8 @@ public class InsuranceOpsView : UserControl
             Font = new Font("Segoe UI", 9f, FontStyle.Bold)
         };
 
-        var dtp = new DateTimePicker
+        var dtp = new Common.SmartDatePicker
         {
-            Format = DateTimePickerFormat.Short,
             Value = DateTime.Today,
             Location = new Point(165, 70),
             Width = 130,

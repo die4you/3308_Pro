@@ -17,7 +17,7 @@ public class AddAbsenceStudentDialog : Form
     private CheckBox _chkSelectAll = null!;
     private CheckBox _chkSetSgkExit = null!;
     private Label _lblExitDate = null!;
-    private DateTimePicker _dtpExitDate = null!;
+    private Common.SmartDatePicker _dtpExitDate = null!;
     private Button _btnSave = null!;
     private Button _btnCancel = null!;
     private Label _lblSummary = null!;
@@ -157,12 +157,11 @@ public class AddAbsenceStudentDialog : Form
             AutoSize = true
         };
 
-        _dtpExitDate = new DateTimePicker
+        _dtpExitDate = new Common.SmartDatePicker
         {
-            Format = DateTimePickerFormat.Short,
             Value = DateTime.Today,
             Location = new Point(325, 18),
-            Width = 110,
+            Width = 115,
             Enabled = false,
             Font = new Font("Segoe UI", 9f)
         };

@@ -47,8 +47,8 @@ public class AttendanceView : UserControl
 
     private ComboBox _cmbBulkDay = null!;
     private ComboBox _cmbBulkCode = null!;
-    private DateTimePicker _dtpClearStart = null!;
-    private DateTimePicker _dtpClearEnd = null!;
+    private Common.SmartDatePicker _dtpClearStart = null!;
+    private Common.SmartDatePicker _dtpClearEnd = null!;
     private Button _btnToggleViewMode = null!;
     private bool _isAutoFitMode = true;
     private CheckBox _chkShowWeekends = null!;
@@ -520,11 +520,10 @@ public class AttendanceView : UserControl
             Location = new Point(0, 48)
         };
 
-        _dtpClearStart = new DateTimePicker
+        _dtpClearStart = new Common.SmartDatePicker
         {
             Location = new Point(145, 44),
-            Width = 110,
-            Format = DateTimePickerFormat.Short,
+            Width = 115,
             Font = new Font("Segoe UI", 9f)
         };
 
@@ -533,15 +532,14 @@ public class AttendanceView : UserControl
             Text = "—",
             Font = new Font("Segoe UI", 9f, FontStyle.Bold),
             ForeColor = Color.FromArgb(146, 64, 14),
-            Location = new Point(260, 47),
+            Location = new Point(263, 47),
             AutoSize = true
         };
 
-        _dtpClearEnd = new DateTimePicker
+        _dtpClearEnd = new Common.SmartDatePicker
         {
-            Location = new Point(278, 44),
-            Width = 110,
-            Format = DateTimePickerFormat.Short,
+            Location = new Point(280, 44),
+            Width = 115,
             Font = new Font("Segoe UI", 9f)
         };
 

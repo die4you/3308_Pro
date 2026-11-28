@@ -26,10 +26,10 @@ public class StudentEditDialog : Form
     private TextBox _txtParentPhone = null!;
     private TextBox _txtIban = null!;
     private ComboBox _cmbGender = null!;
-    private DateTimePicker _dtpBirthDate = null!;
+    private SmartDatePicker _dtpBirthDate = null!;
     private Label _lblAgeDisplay = null!;
-    private DateTimePicker _dtpSgkEntry = null!;
-    private DateTimePicker _dtpSgkExit = null!;
+    private SmartDatePicker _dtpSgkEntry = null!;
+    private SmartDatePicker _dtpSgkExit = null!;
     private CheckBox _chkFamilyInsurance = null!;
     private ComboBox _cmbEduPlace = null!;
     private ComboBox _cmbSgkPrimKodu = null!;
@@ -159,8 +159,7 @@ public class StudentEditDialog : Form
         _cmbGender.SelectedIndex = 0;
         _cmbGender.SelectedIndexChanged += (s, e) => { EvaluateSgkPrimFormula(); MarkAsDirty(); };
 
-        _dtpBirthDate = new DateTimePicker { Location = new Point(400, y), Width = 258, Font = new Font("Segoe UI", 9.5f) };
-        SetupNullableDatePicker(_dtpBirthDate);
+        _dtpBirthDate = new SmartDatePicker { Location = new Point(400, y), Width = 258, Font = new Font("Segoe UI", 9.5f) };
         _dtpBirthDate.ValueChanged += (s, e) => { UpdateAgeDisplay(); EvaluateSgkPrimFormula(); MarkAsDirty(); };
 
         var btnCleanBirth = new Button
@@ -175,7 +174,7 @@ public class StudentEditDialog : Form
             Font = new Font("Segoe UI", 8f, FontStyle.Bold)
         };
         btnCleanBirth.FlatAppearance.BorderSize = 0;
-        btnCleanBirth.Click += (s, e) => { _dtpBirthDate.CustomFormat = " "; UpdateAgeDisplay(); EvaluateSgkPrimFormula(); MarkAsDirty(); };
+        btnCleanBirth.Click += (s, e) => { _dtpBirthDate.Clear(); UpdateAgeDisplay(); EvaluateSgkPrimFormula(); MarkAsDirty(); };
         y += 38;
 
         // Veli ve İletişim Bilgileri (Telefon 1 / Telefon 2)
@@ -354,8 +353,8 @@ public class StudentEditDialog : Form
         _cmbSgkPrimKodu.SelectedIndexChanged += (s, e) => MarkAsDirty();
 
         var lblSgkEntry = new Label { Text = "İşe Giriş Tarihi", Location = new Point(14, 128), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _dtpSgkEntry = new DateTimePicker { Location = new Point(14, 148), Width = 265, Font = new Font("Segoe UI", 9.5f) };
-        SetupNullableDatePicker(_dtpSgkEntry);
+        _dtpSgkEntry = new SmartDatePicker { Location = new Point(14, 148), Width = 265, Font = new Font("Segoe UI", 9.5f) };
+        _dtpSgkEntry.ValueChanged += (s, e) => { if (!_isInitializing) MarkAsDirty(); };
 
         var btnCleanSgkEntry = new Button
         {
@@ -369,11 +368,11 @@ public class StudentEditDialog : Form
             Font = new Font("Segoe UI", 8f, FontStyle.Bold)
         };
         btnCleanSgkEntry.FlatAppearance.BorderSize = 0;
-        btnCleanSgkEntry.Click += (s, e) => { _dtpSgkEntry.CustomFormat = " "; MarkAsDirty(); };
+        btnCleanSgkEntry.Click += (s, e) => { _dtpSgkEntry.Clear(); MarkAsDirty(); };
 
         var lblSgkExit = new Label { Text = "İşten Çıkış Tarihi", Location = new Point(348, 128), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _dtpSgkExit = new DateTimePicker { Location = new Point(348, 148), Width = 265, Font = new Font("Segoe UI", 9.5f) };
-        SetupNullableDatePicker(_dtpSgkExit);
+        _dtpSgkExit = new SmartDatePicker { Location = new Point(348, 148), Width = 265, Font = new Font("Segoe UI", 9.5f) };
+        _dtpSgkExit.ValueChanged += (s, e) => { if (!_isInitializing) MarkAsDirty(); };
 
         var btnCleanSgkExit = new Button
         {
@@ -387,7 +386,7 @@ public class StudentEditDialog : Form
             Font = new Font("Segoe UI", 8f, FontStyle.Bold)
         };
         btnCleanSgkExit.FlatAppearance.BorderSize = 0;
-        btnCleanSgkExit.Click += (s, e) => { _dtpSgkExit.CustomFormat = " "; MarkAsDirty(); };
+        btnCleanSgkExit.Click += (s, e) => { _dtpSgkExit.Clear(); MarkAsDirty(); };
 
         _pnlSgk.Controls.AddRange([
             lblSgkHeader,
@@ -704,10 +703,10 @@ public class StudentEditDialog : Form
                 _txtPhone.Text = "";
                 _txtParentPhone.Text = "";
                 _txtIban.Text = "";
-                _dtpBirthDate.CustomFormat = " ";
+                _dtpBirthDate.Clear();
                 
-                _dtpSgkEntry.CustomFormat = " ";
-                _dtpSgkExit.CustomFormat = " ";
+                _dtpSgkEntry.Clear();
+                _dtpSgkExit.Clear();
                 _cmbGender.SelectedIndex = 0;
                 _chkFamilyInsurance.Checked = true;
                 _cmbEduPlace.SelectedIndex = 0;
@@ -820,55 +819,14 @@ public class StudentEditDialog : Form
         }
     }
 
-    private void SetupNullableDatePicker(DateTimePicker dtp)
+    private static void SetDateValue(SmartDatePicker dtp, DateTime? date)
     {
-        dtp.Format = DateTimePickerFormat.Custom;
-        dtp.CustomFormat = " ";
-        dtp.ValueChanged += (s, e) =>
-        {
-            if (!_isInitializing)
-            {
-                if (dtp.CustomFormat == " ")
-                    dtp.CustomFormat = "dd.MM.yyyy";
-                MarkAsDirty();
-            }
-        };
-        dtp.CloseUp += (s, e) =>
-        {
-            if (!_isInitializing)
-            {
-                dtp.CustomFormat = "dd.MM.yyyy";
-                MarkAsDirty();
-            }
-        };
-        dtp.KeyDown += (s, e) =>
-        {
-            if (e.KeyCode == Keys.Delete || e.KeyCode == Keys.Back)
-            {
-                dtp.CustomFormat = " ";
-                MarkAsDirty();
-            }
-        };
+        dtp.NullableValue = date;
     }
 
-    private static void SetDateValue(DateTimePicker dtp, DateTime? date)
+    private static DateTime? GetDateValue(SmartDatePicker dtp)
     {
-        if (date.HasValue)
-        {
-            dtp.CustomFormat = "dd.MM.yyyy";
-            dtp.Value = date.Value;
-        }
-        else
-        {
-            dtp.CustomFormat = " ";
-        }
-    }
-
-    private static DateTime? GetDateValue(DateTimePicker dtp)
-    {
-        if (dtp.CustomFormat == " ")
-            return null;
-        return dtp.Value.Date;
+        return dtp.NullableValue;
     }
 
     private void CmbClass_SelectedIndexChanged(object? sender, EventArgs e)
@@ -1100,6 +1058,25 @@ public class StudentEditDialog : Form
             : string.Empty;
         var (gradeLevel, _) = FeeCalculator.ParseClassAndBranch(selectedClass.Name);
 
+        if (!_dtpBirthDate.IsValidInput)
+        {
+            MessageBox.Show("Lütfen geçerli bir Doğum Tarihi giriniz (GG.AA.YYYY) veya alanı temizleyiniz.", "Geçersiz Tarih", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _dtpBirthDate.Focus();
+            return;
+        }
+        if (!_dtpSgkEntry.IsValidInput)
+        {
+            MessageBox.Show("Lütfen geçerli bir SGK İşe Giriş Tarihi giriniz (GG.AA.YYYY) veya alanı temizleyiniz.", "Geçersiz Tarih", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _dtpSgkEntry.Focus();
+            return;
+        }
+        if (!_dtpSgkExit.IsValidInput)
+        {
+            MessageBox.Show("Lütfen geçerli bir SGK İşten Çıkış Tarihi giriniz (GG.AA.YYYY) veya alanı temizleyiniz.", "Geçersiz Tarih", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _dtpSgkExit.Focus();
+            return;
+        }
+
         // SGK İşe Giriş Tarihi Kontrolleri ve İki Kademeli Onay
         var sgkEntryDate = GetDateValue(_dtpSgkEntry);
         var sgkExitDate = GetDateValue(_dtpSgkExit);
@@ -1204,9 +1181,9 @@ public class StudentEditDialog : Form
     private void UpdateAgeDisplay()
     {
         if (_lblAgeDisplay == null) return;
-        if (_dtpBirthDate.CustomFormat != " " && _dtpBirthDate.Value > new DateTime(1900, 1, 1))
+        if (_dtpBirthDate.NullableValue is DateTime birthVal && birthVal > new DateTime(1900, 1, 1))
         {
-            var birth = _dtpBirthDate.Value.Date;
+            var birth = birthVal.Date;
             var today = DateTime.Today;
             int age = today.Year - birth.Year;
             if (birth > today.AddYears(-age)) age--;

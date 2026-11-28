@@ -310,6 +310,14 @@ public class DatabaseInitializer
                 LastLoginAt TEXT NULL
             );
 
+            -- Resmî ve Dinî Bayram Tatilleri
+            CREATE TABLE IF NOT EXISTS PublicHolidays (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Date TEXT NOT NULL UNIQUE,
+                Name TEXT NOT NULL,
+                Category TEXT NOT NULL DEFAULT 'Resmî Tatil'
+            );
+
             -- Lisans Bilgileri
             CREATE TABLE IF NOT EXISTS Licenses (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,

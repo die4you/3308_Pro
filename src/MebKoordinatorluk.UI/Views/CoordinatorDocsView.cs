@@ -22,6 +22,7 @@ public class CoordinatorDocsView : UserControl
     private readonly IFieldRepository _fieldRepo;
     private readonly ISettingRepository _settingRepo;
     private readonly IAttendanceRepository _attendanceRepo;
+    private readonly IHolidayRepository? _holidayRepo;
 
     private List<Teacher> _teachers = [];
     private List<Student> _students = [];
@@ -66,7 +67,8 @@ public class CoordinatorDocsView : UserControl
         ISchoolClassRepository classRepo,
         IFieldRepository fieldRepo,
         ISettingRepository settingRepo,
-        IAttendanceRepository attendanceRepo)
+        IAttendanceRepository attendanceRepo,
+        IHolidayRepository? holidayRepo = null)
     {
         _teacherRepo = teacherRepo;
         _studentRepo = studentRepo;
@@ -75,6 +77,7 @@ public class CoordinatorDocsView : UserControl
         _fieldRepo = fieldRepo;
         _settingRepo = settingRepo;
         _attendanceRepo = attendanceRepo;
+        _holidayRepo = holidayRepo;
 
         InitializeComponent();
         _ = LoadDataAsync();
@@ -481,6 +484,11 @@ public class CoordinatorDocsView : UserControl
         {
             _isInitializing = true;
             _appSettings = await _settingRepo.GetAppSettingsAsync() ?? new AppSettings();
+            if (_holidayRepo != null)
+            {
+                var holidays = await _holidayRepo.GetAllAsync();
+                _appSettings.PublicHolidays = holidays.Select(h => h.Date.Date).ToHashSet();
+            }
             _teachers = (await _teacherRepo.GetAllAsync()).OrderBy(t => t.FullName).ToList();
             _enterprises = (await _enterpriseRepo.GetAllAsync()).OrderBy(e => e.Name).ToList();
             _students = (await _studentRepo.GetAllAsync()).Where(s => s.IsActive).ToList();
@@ -632,7 +640,7 @@ public class CoordinatorDocsView : UserControl
     {
         if (_cmbVisitDate == null) return;
         var (ent, _, teacher, students, _) = GetSelectionForPreview();
-        var dates = ent != null ? GetMonthlyVisitDates(ent, teacher, students, _selectedMonth) : [];
+        var dates = ent != null ? GetMonthlyVisitDates(ent, teacher, students, _selectedMonth, _appSettings) : [];
 
         _cmbVisitDate.Items.Clear();
         if (dates.Count == 0)
@@ -792,7 +800,7 @@ public class CoordinatorDocsView : UserControl
             var (ent1, ent2, teacher, st1, st2) = GetSelectionForPreview();
             if (ent1 != null)
             {
-                var visitDates = GetMonthlyVisitDates(ent1, teacher, st1, _selectedMonth);
+                var visitDates = GetMonthlyVisitDates(ent1, teacher, st1, _selectedMonth, _appSettings);
                 if (visitDates.Count == 0) visitDates.Add(_selectedMonth);
 
                 int visitIdx = _cmbVisitDate != null ? _cmbVisitDate.SelectedIndex : 0;
@@ -867,7 +875,13 @@ public class CoordinatorDocsView : UserControl
     /// Computes and returns the exact list of visit dates for the given enterprise in the selected month,
     /// based on the duty days assigned in Görev Formu (Student.DutyDays), teacher available days, or enterprise active days.
     /// </summary>
-    public static List<DateTime> GetMonthlyVisitDates(Enterprise enterprise, Teacher? teacher, List<Student> students, DateTime month)
+    public static List<DateTime> GetMonthlyVisitDates(
+        Enterprise enterprise,
+        Teacher? teacher,
+        List<Student> students,
+        DateTime month,
+        AppSettings? settings = null,
+        IReadOnlySet<DateTime>? publicHolidays = null)
     {
         var targetDays = new HashSet<DayOfWeek>();
 
@@ -930,16 +944,26 @@ public class CoordinatorDocsView : UserControl
             targetDays.Add(DayOfWeek.Tuesday); // Varsayılan koordinatörlük günü
         }
 
-        // Seçilen ayın (month) takvimindeki tüm ilgili günleri topla:
+        // Seçilen ayın (month) takvimindeki tüm ilgili günleri topla (tatil ve ara tatilleri hariç tut):
+        var holidaySet = publicHolidays ?? settings?.PublicHolidays;
+        bool isMesem = students.Any(s => FeeCalculator.IsMesem(s, null));
+
         int daysInMonth = DateTime.DaysInMonth(month.Year, month.Month);
         List<DateTime> visitDates = [];
         for (int day = 1; day <= daysInMonth; day++)
         {
             var dt = new DateTime(month.Year, month.Month, day);
-            if (targetDays.Contains(dt.DayOfWeek))
-            {
-                visitDates.Add(dt);
-            }
+            if (!targetDays.Contains(dt.DayOfWeek)) continue;
+
+            // 1. Resmî ve Dinî Bayram Tatilleri: Hem Örgün hem MESEM için koordinatörlük görevi düşer
+            if (holidaySet != null && holidaySet.Contains(dt.Date))
+                continue;
+
+            // 2. 1. ve 2. Ara Tatil: Yalnızca Örgün Eğitim muaf tutulur; MESEM aktif kalır
+            if (!isMesem && settings != null && settings.OverlapsWithMidtermBreak(dt.Date, dt.Date))
+                continue;
+
+            visitDates.Add(dt);
         }
 
         return visitDates;
@@ -960,10 +984,10 @@ public class CoordinatorDocsView : UserControl
     /// <summary>
     /// Computes and formats monthly visit dates formatted like "06-13-20-27.10.2026".
     /// </summary>
-    public static string FormatVisitDates(Enterprise enterprise, Teacher? teacher, List<Student> students, DateTime month)
+    public static string FormatVisitDates(Enterprise enterprise, Teacher? teacher, List<Student> students, DateTime month, AppSettings? settings = null)
     {
-        var dates = GetMonthlyVisitDates(enterprise, teacher, students, month);
-        if (dates.Count == 0) return $"{month:MMMM yyyy}";
+        var dates = GetMonthlyVisitDates(enterprise, teacher, students, month, settings);
+        if (dates.Count == 0) return $"{month:MMMM yyyy} (Tatil)";
         string daysPart = string.Join("-", dates.Select(d => d.Day.ToString("00")));
         return $"{daysPart}.{month:MM.yyyy}";
     }
@@ -1119,7 +1143,7 @@ public class CoordinatorDocsView : UserControl
         string addrPhone = $"{enterprise.Address ?? "-"} / Tel: {enterprise.Phone ?? "-"}";
         g.DrawString(addrPhone, fValue, bDark, new RectangleF(x + col1W + 4, y + rowH + 1, col2W - 8, rowH - 2), sfLeft);
         g.DrawString(" Ziyaret Tarihleri:", fLabel, bDark, new RectangleF(x + col1W + col2W + 2, y + rowH + 1, col3W - 4, rowH - 2), sfLeft);
-        string visitDatesCompact = FormatVisitDates(enterprise, teacher, students, month);
+        string visitDatesCompact = FormatVisitDates(enterprise, teacher, students, month, settings);
         g.DrawString(visitDatesCompact, fValueBold, bBlue, new RectangleF(x + col1W + col2W + col3W + 4, y + rowH + 1, col4W - 8, rowH - 2), sfLeft);
 
         // Satır 3
@@ -1350,7 +1374,7 @@ public class CoordinatorDocsView : UserControl
         g.DrawString(" Denetim Ayı / Yıl:", fLabel, bDark, new RectangleF(x + 2, y + (rowH * 3) + 2, col1W - 4, rowH - 4), sfLeft);
         g.DrawString(month.ToString("MMMM yyyy"), fValue, bDark, new RectangleF(x + col1W + 4, y + (rowH * 3) + 2, col2W - 8, rowH - 4), sfLeft);
         g.DrawString(" Ziyaret Tarihleri:", fLabel, bDark, new RectangleF(x + col1W + col2W + 2, y + (rowH * 3) + 2, col3W - 4, rowH - 4), sfLeft);
-        string visitDates = FormatVisitDates(enterprise, teacher, students, month);
+        string visitDates = FormatVisitDates(enterprise, teacher, students, month, settings);
         g.DrawString(visitDates, fValueBold, bBlue, new RectangleF(x + col1W + col2W + col3W + 4, y + (rowH * 3) + 2, col4W - 8, rowH - 4), sfLeft);
 
         y += infoH + 10;
@@ -2538,7 +2562,7 @@ public class CoordinatorDocsView : UserControl
 
             if (docTypeIdx == 1) // 2. Günlük Rehberlik Görev Formu (Ay İçindeki Tüm Görev Günleri)
             {
-                var visitDates = GetMonthlyVisitDates(ent1, teacher, st1, _selectedMonth);
+                var visitDates = GetMonthlyVisitDates(ent1, teacher, st1, _selectedMonth, _appSettings);
                 if (visitDates.Count == 0) visitDates.Add(_selectedMonth);
 
                 bool isTwoPerPage = _cmbPageLayout.SelectedIndex == 1;
@@ -2702,7 +2726,7 @@ public class CoordinatorDocsView : UserControl
                         .ToList();
 
                     var t = ResolveTeacherForEnterprise(ent, teacher, stList);
-                    var vDates = GetMonthlyVisitDates(ent, t, stList, _selectedMonth);
+                    var vDates = GetMonthlyVisitDates(ent, t, stList, _selectedMonth, _appSettings);
                     if (vDates.Count == 0) vDates.Add(_selectedMonth);
 
                     foreach (var vd in vDates)
@@ -3121,7 +3145,7 @@ public class CoordinatorDocsView : UserControl
                         }
 
                         var t = ResolveTeacherForEnterprise(ent, teacher, entStudents);
-                        var visitDates = GetMonthlyVisitDates(ent, t, entStudents, _selectedMonth);
+                        var visitDates = GetMonthlyVisitDates(ent, t, entStudents, _selectedMonth, _appSettings);
                         if (visitDates.Count == 0) visitDates.Add(_selectedMonth);
 
                         var firstStudent = entStudents.FirstOrDefault();
@@ -3340,7 +3364,7 @@ public class CoordinatorDocsView : UserControl
                     sb.AppendLine($"Telefon:;{ent.Phone}");
                     sb.AppendLine($"Koordinator Ogretmen:;{t?.FullName ?? ent.TeacherName ?? "-"}");
                     sb.AppendLine($"Egitici Personel / Usta Ogretici:;{ent.ContactPerson ?? "-"}");
-                    sb.AppendLine($"Ziyaret Tarihleri:;{FormatVisitDates(ent, t, entStudents, _selectedMonth)}");
+                    sb.AppendLine($"Ziyaret Tarihleri:;{FormatVisitDates(ent, t, entStudents, _selectedMonth, _appSettings)}");
                     sb.AppendLine();
                     sb.AppendLine("Sira;Okul No;TC Kimlik No;Adi Soyadi;Sinifi;Alani;Devamsizlik;Mesleki Gelisim");
 

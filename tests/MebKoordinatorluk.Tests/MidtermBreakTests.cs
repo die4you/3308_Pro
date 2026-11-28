@@ -96,4 +96,33 @@ public class MidtermBreakTests : IDisposable
         Assert.Equal("2027-04-12", loaded.SecondMidtermStartDate);
         Assert.Equal("2027-04-16", loaded.SecondMidtermEndDate);
     }
+
+    [Fact]
+    public async Task HolidayRepository_SeedAndCrud_ShouldWorkWithoutDuplicates()
+    {
+        var holidayRepo = new HolidayRepository(_factory);
+
+        int firstSeed = await holidayRepo.SeedDefaultOfficialHolidaysAsync(2026);
+        Assert.Equal(6, firstSeed);
+
+        int secondSeed = await holidayRepo.SeedDefaultOfficialHolidaysAsync(2026);
+        Assert.Equal(0, secondSeed);
+
+        var all = (await holidayRepo.GetAllAsync()).ToList();
+        Assert.Equal(6, all.Count);
+        Assert.Contains(all, h => h.Date == new DateTime(2026, 10, 29));
+        Assert.Contains(all, h => h.Date == new DateTime(2027, 4, 23));
+
+        int customId = await holidayRepo.AddAsync(new PublicHoliday
+        {
+            Date = new DateTime(2027, 3, 20),
+            Name = "Ramazan Bayramı (1. Gün)",
+            Category = "Dinî Bayram"
+        });
+        Assert.True(customId > 0);
+
+        bool deleted = await holidayRepo.DeleteAsync(customId);
+        Assert.True(deleted);
+        Assert.Equal(6, (await holidayRepo.GetAllAsync()).Count());
+    }
 }

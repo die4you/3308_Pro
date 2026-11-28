@@ -16,8 +16,8 @@ public class ClassEditDialog : Form
     private ComboBox _cmbEducation = null!;
     private CheckBox _chkHasInternship = null!;
     private CheckBox[] _chkDays = null!;
-    private DateTimePicker _dtpStart = null!;
-    private DateTimePicker _dtpEnd = null!;
+    private Common.SmartDatePicker _dtpStart = null!;
+    private Common.SmartDatePicker _dtpEnd = null!;
     private CheckBox _chkIgnoreHalfDayDeduction = null!;
 
     public SchoolClass ClassResult { get; private set; } = null!;
@@ -125,74 +125,26 @@ public class ClassEditDialog : Form
         }
 
         var lblStart = new Label { Text = "İşe Başlama Tarihi (İsteğe Bağlı)", Location = new Point(30, 348), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
-        _dtpStart = new DateTimePicker
+        _dtpStart = new Common.SmartDatePicker
         {
             Location = new Point(30, 370),
             Width = 295,
-            Font = new Font("Segoe UI", 9.5f),
-            ShowCheckBox = true
+            Font = new Font("Segoe UI", 9.5f)
         };
 
         if (_existingClass != null && !string.IsNullOrWhiteSpace(_existingClass.StartDate) && DateTime.TryParse(_existingClass.StartDate, out var sDate))
-        {
-            _dtpStart.Value = sDate;
-            _dtpStart.Checked = true;
-            _dtpStart.Format = DateTimePickerFormat.Short;
-        }
-        else
-        {
-            _dtpStart.Checked = false;
-            _dtpStart.Format = DateTimePickerFormat.Custom;
-            _dtpStart.CustomFormat = " ";
-        }
-
-        _dtpStart.ValueChanged += (s, e) =>
-        {
-            if (_dtpStart.Checked)
-            {
-                _dtpStart.Format = DateTimePickerFormat.Short;
-            }
-            else
-            {
-                _dtpStart.Format = DateTimePickerFormat.Custom;
-                _dtpStart.CustomFormat = " ";
-            }
-        };
+            _dtpStart.NullableValue = sDate;
 
         var lblEnd = new Label { Text = "İş Bitiş Tarihi (İsteğe Bağlı)", Location = new Point(340, 348), AutoSize = true, Font = new Font("Segoe UI", 8.5f, FontStyle.Bold) };
-        _dtpEnd = new DateTimePicker
+        _dtpEnd = new Common.SmartDatePicker
         {
             Location = new Point(340, 370),
             Width = 295,
-            Font = new Font("Segoe UI", 9.5f),
-            ShowCheckBox = true
+            Font = new Font("Segoe UI", 9.5f)
         };
 
         if (_existingClass != null && !string.IsNullOrWhiteSpace(_existingClass.EndDate) && DateTime.TryParse(_existingClass.EndDate, out var eDate))
-        {
-            _dtpEnd.Value = eDate;
-            _dtpEnd.Checked = true;
-            _dtpEnd.Format = DateTimePickerFormat.Short;
-        }
-        else
-        {
-            _dtpEnd.Checked = false;
-            _dtpEnd.Format = DateTimePickerFormat.Custom;
-            _dtpEnd.CustomFormat = " ";
-        }
-
-        _dtpEnd.ValueChanged += (s, e) =>
-        {
-            if (_dtpEnd.Checked)
-            {
-                _dtpEnd.Format = DateTimePickerFormat.Short;
-            }
-            else
-            {
-                _dtpEnd.Format = DateTimePickerFormat.Custom;
-                _dtpEnd.CustomFormat = " ";
-            }
-        };
+            _dtpEnd.NullableValue = eDate;
 
         _chkIgnoreHalfDayDeduction = new CheckBox
         {
@@ -332,8 +284,14 @@ public class ClassEditDialog : Form
         var selectedDays = hasInternship ? _chkDays.Where(c => c.Checked).Select(c => c.Text).ToList() : new List<string>();
         string internshipDays = selectedDays.Count > 0 ? string.Join(",", selectedDays) : string.Empty;
 
-        string? startDate = (hasInternship && _dtpStart.Checked) ? _dtpStart.Value.ToString("yyyy-MM-dd") : null;
-        string? endDate = (hasInternship && _dtpEnd.Checked) ? _dtpEnd.Value.ToString("yyyy-MM-dd") : null;
+        if (hasInternship && (!_dtpStart.IsValidInput || !_dtpEnd.IsValidInput))
+        {
+            MessageBox.Show("Lütfen geçerli tarih giriniz (GG.AA.YYYY) veya alanı boş bırakınız.", "Geçersiz Tarih", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        string? startDate = (hasInternship && _dtpStart.NullableValue.HasValue) ? _dtpStart.NullableValue.Value.ToString("yyyy-MM-dd") : null;
+        string? endDate = (hasInternship && _dtpEnd.NullableValue.HasValue) ? _dtpEnd.NullableValue.Value.ToString("yyyy-MM-dd") : null;
 
         var matchedField = _fields.FirstOrDefault(f => string.Equals(f.Name?.Trim(), fieldName, StringComparison.CurrentCultureIgnoreCase));
 

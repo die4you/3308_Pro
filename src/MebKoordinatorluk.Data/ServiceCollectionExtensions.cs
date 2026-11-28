@@ -42,6 +42,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IFeeReceiptRepository, FeeReceiptRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICalendarTaskRepository, CalendarTaskRepository>();
+        services.AddScoped<IHolidayRepository, HolidayRepository>();
 
         return services;
     }

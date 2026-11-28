@@ -20,8 +20,8 @@ public class AcademicYearRolloverDialog : Form
 
     private Label _lblSourceYear = null!;
     private ComboBox _cmbTargetYear = null!;
-    private DateTimePicker _dtpStartDate = null!;
-    private DateTimePicker _dtpEndDate = null!;
+    private Common.SmartDatePicker _dtpStartDate = null!;
+    private Common.SmartDatePicker _dtpEndDate = null!;
 
     private CheckBox _chkPromoteClassesAndStudents = null!;
     private CheckBox _chkArchiveGraduated12 = null!;
@@ -165,9 +165,8 @@ public class AcademicYearRolloverDialog : Form
             Size = new Size(230, 24)
         };
 
-        _dtpStartDate = new DateTimePicker
+        _dtpStartDate = new Common.SmartDatePicker
         {
-            Format = DateTimePickerFormat.Short,
             Font = new Font("Segoe UI", 9f),
             Location = new Point(255, 99),
             Size = new Size(120, 25)
@@ -181,9 +180,8 @@ public class AcademicYearRolloverDialog : Form
             Size = new Size(20, 24)
         };
 
-        _dtpEndDate = new DateTimePicker
+        _dtpEndDate = new Common.SmartDatePicker
         {
-            Format = DateTimePickerFormat.Short,
             Font = new Font("Segoe UI", 9f),
             Location = new Point(405, 99),
             Size = new Size(120, 25)

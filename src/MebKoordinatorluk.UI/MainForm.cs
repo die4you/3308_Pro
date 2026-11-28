@@ -75,8 +75,10 @@ public class MainForm : Form
     private InsuranceSettingsView? _insuranceSettingsView;
     private UsersView? _usersView;
     private CalendarTasksManagementView? _calendarTasksView;
+    private HolidaysView? _holidaysView;
     private ContactSupportView? _contactSupportView;
     private readonly ICalendarTaskRepository _calendarTaskRepo;
+    private readonly IHolidayRepository _holidayRepo;
     private readonly Dictionary<string, InsuranceOpsView> _insuranceOpsViews = new();
 
     public MainForm(
@@ -98,7 +100,8 @@ public class MainForm : Form
         MebKoordinatorluk.Data.Database.DatabaseConfig dbConfig,
         IAcademicYearRolloverService rolloverService,
         MebKoordinatorluk.Data.Database.DatabaseInitializer dbInitializer,
-        ICalendarTaskRepository calendarTaskRepo)
+        ICalendarTaskRepository calendarTaskRepo,
+        IHolidayRepository holidayRepo)
     {
         _teacherRepo = teacherRepo;
         _enterpriseRepo = enterpriseRepo;
@@ -119,6 +122,7 @@ public class MainForm : Form
         _rolloverService = rolloverService;
         _dbInitializer = dbInitializer;
         _calendarTaskRepo = calendarTaskRepo;
+        _holidayRepo = holidayRepo;
 
         try
         {
@@ -532,7 +536,7 @@ public class MainForm : Form
 
     private static Color GetDefaultNavButtonForeColor(string btnId)
     {
-        if (btnId is "yaz-staji" or "tatil-kayitlari")
+        if (btnId is "yaz-staji")
         {
             return Color.FromArgb(100, 116, 139); // slate-500 pasif renk
         }
@@ -599,7 +603,7 @@ public class MainForm : Form
 
         foreach (var (id, icon, title, action) in items)
         {
-            bool isPassive = id is "yaz-staji" or "tatil-kayitlari";
+            bool isPassive = id is "yaz-staji";
 
             var btnItem = new Button
             {
@@ -727,7 +731,7 @@ public class MainForm : Form
                 {
                     if (itemCtrl is Button btn && btn.Tag is SidebarItemTag tag)
                     {
-                        bool isPassive = tag.Id is "yaz-staji" or "tatil-kayitlari";
+                        bool isPassive = tag.Id is "yaz-staji";
                         string displayTitle = isPassive ? $"{tag.Title} (Pasif)" : tag.Title;
                         btn.Text = _isSidebarExpanded ? $"   {tag.Icon}   {displayTitle}" : $" {tag.Icon}";
                         btn.TextAlign = _isSidebarExpanded ? ContentAlignment.MiddleLeft : ContentAlignment.MiddleCenter;
@@ -839,7 +843,7 @@ public class MainForm : Form
         }
 
 
-        if (baseTabId is "yaz-staji" or "tatil-kayitlari")
+        if (baseTabId is "yaz-staji")
         {
             return;
         }
@@ -906,12 +910,13 @@ public class MainForm : Form
             "classes" => _classesView ??= new ClassesView(_classRepo, _fieldRepo, _studentRepo, _settingRepo, _attendanceRepo),
             "fields" => _fieldsView ??= new FieldsView(_fieldRepo, _teacherRepo, _enterpriseRepo, _studentRepo),
             "address-groups" => _addressGroupsView ??= new AddressGroupsView(_groupRepo, _enterpriseRepo),
-            "toplu-isegiris-cikis" or "xml-ebildirge" or "xml-isegiris" or "surekli-devamsizlar" or "yaz-staji" or "tatil-kayitlari" or "isg-islemleri" or "isg-egitimler" or "isg-evraklar" => GetOrCreateInsuranceOpsView(baseTabId),
+            "toplu-isegiris-cikis" or "xml-ebildirge" or "xml-isegiris" or "surekli-devamsizlar" or "yaz-staji" or "isg-islemleri" or "isg-egitimler" or "isg-evraklar" => GetOrCreateInsuranceOpsView(baseTabId),
+            "tatil-kayitlari" => _holidaysView ??= new HolidaysView(_settingRepo, _holidayRepo),
             "distribution" => _distributionView ??= new DistributionView(_studentRepo, _teacherRepo, _enterpriseRepo, _groupRepo, _settingRepo, _classRepo),
             "forms" => _formsView ??= new FormsView(_teacherRepo, _studentRepo, _enterpriseRepo, _settingRepo, _licenseService),
-            "coordinator-docs" or "coordinator-daily-docs" or "coordinator-attendance-docs" => _coordinatorDocsView ??= new CoordinatorDocsView(_teacherRepo, _studentRepo, _enterpriseRepo, _classRepo, _fieldRepo, _settingRepo, _attendanceRepo),
+            "coordinator-docs" or "coordinator-daily-docs" or "coordinator-attendance-docs" => _coordinatorDocsView ??= new CoordinatorDocsView(_teacherRepo, _studentRepo, _enterpriseRepo, _classRepo, _fieldRepo, _settingRepo, _attendanceRepo, _holidayRepo),
             "attendance" => _attendanceView ??= new AttendanceView(_attendanceRepo, _studentRepo, _classRepo, _fieldRepo, _settingRepo),
-            "documents" => _documentsView ??= new DocumentsView(_docRepo, _teacherRepo, _enterpriseRepo, _studentRepo, _fieldRepo, _settingRepo),
+            "documents" => _documentsView ??= new DocumentsView(_docRepo, _teacherRepo, _enterpriseRepo, _studentRepo, _fieldRepo, _settingRepo, _holidayRepo),
             "fees" => _feesView ??= new FeesView(_studentRepo, _attendanceRepo, _classRepo, _enterpriseRepo, _settingRepo, _receiptRepo),
             "settings" or "settings-school" => _settingsView ??= new SettingsView(_settingRepo, _userRepo, SwitchTab, _backupService, _licenseService),
             "settings-insurance" => _insuranceSettingsView ??= new InsuranceSettingsView(_settingRepo),
@@ -978,6 +983,7 @@ public class MainForm : Form
 
         else if (view is FeesView feev) _ = feev.LoadDataAsync();
         else if (view is InsuranceOpsView iov) iov.LoadDataAsync();
+        else if (view is HolidaysView hv) _ = hv.LoadDataAsync();
         else if (view is UsersView uv) _ = uv.LoadUsersAsync();
     }
 
@@ -1473,9 +1479,12 @@ public class MainForm : Form
                     await _licenseService.RevokeLicenseToDemoAsync(result.Reason ?? "Yetkisiz lisans kullanımı");
                     UpdateLicenseBadge();
 
-                    var msg = "⚠️ GÜVENLİK VE LİSANS DOĞRULAMA UYARISI\n\n" +
-                              "Kurumunuzda kullanılan 3308 Pro lisansı, merkezi sunucu kayıtlarımızla eşleşmemektedir (Kayıtsız/Yetkisiz Lisans).\n\n" +
-                              "3308 sayılı Mesleki Eğitim Kanunu kapsamında resmi evraklarınızda ve denetimlerde geçersizlik yaşamamak için lütfen orijinal lisans temin ediniz.\n\n" +
+                    string detailReason = !string.IsNullOrWhiteSpace(result.Reason)
+                        ? result.Reason
+                        : "Merkezi sunucu kayıtlarıyla eşleşmeyen lisans durumu tespit edildi.";
+
+                    var msg = "⚠️ LİSANS DOĞRULAMA BİLDİRİMİ\n\n" +
+                              $"Durum: {detailReason}\n\n" +
                               "ℹ️ Programınız Deneme (Demo) moduna geçirilmiştir. Mevcut verileriniz KORUNMAKTADIR.\n\n" +
                               "📧 Lisans ve İletişim: 3308pro@gmail.com\n" +
                               $"💻 Makine Kodunuz: {_licenseService.MachineCode}";
