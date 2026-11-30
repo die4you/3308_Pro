@@ -27,6 +27,8 @@ public class GitHubUpdateServiceTests
     [InlineData("3.0.0", "v3.0.1", true)]
     [InlineData("3.1.0", "v3.1.0", false)]
     [InlineData("3.1.0", "v3.1.1", true)]
+    [InlineData("3.2.0", "v3.2.0", false)]
+    [InlineData("3.2.0", "v3.2.1", true)]
     public void VersionComparison_ShouldCorrectlyDetectUpdate(string current, string remote, bool expectedUpdateAvailable)
     {
         var currentVer = GitHubUpdateService.ParseVersion(current);

@@ -120,6 +120,7 @@ public interface IDocumentTrackingRepository
 public interface IStudentPlacementRepository
 {
     Task<IEnumerable<StudentPlacement>> GetAllAsync(int? academicYearId = null);
+    Task<IEnumerable<StudentPlacement>> GetByStudentIdAsync(int studentId);
     Task<StudentPlacement?> GetByIdAsync(int id);
     Task<int> GetStudentCountInEnterpriseAsync(int enterpriseId, int academicYearId);
     Task<int> AddAsync(StudentPlacement placement);

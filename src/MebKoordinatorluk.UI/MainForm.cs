@@ -79,6 +79,7 @@ public class MainForm : Form
     private ContactSupportView? _contactSupportView;
     private readonly ICalendarTaskRepository _calendarTaskRepo;
     private readonly IHolidayRepository _holidayRepo;
+    private readonly IStudentPlacementRepository _placementRepo;
     private readonly Dictionary<string, InsuranceOpsView> _insuranceOpsViews = new();
 
     public MainForm(
@@ -101,7 +102,8 @@ public class MainForm : Form
         IAcademicYearRolloverService rolloverService,
         MebKoordinatorluk.Data.Database.DatabaseInitializer dbInitializer,
         ICalendarTaskRepository calendarTaskRepo,
-        IHolidayRepository holidayRepo)
+        IHolidayRepository holidayRepo,
+        IStudentPlacementRepository placementRepo)
     {
         _teacherRepo = teacherRepo;
         _enterpriseRepo = enterpriseRepo;
@@ -123,6 +125,7 @@ public class MainForm : Form
         _dbInitializer = dbInitializer;
         _calendarTaskRepo = calendarTaskRepo;
         _holidayRepo = holidayRepo;
+        _placementRepo = placementRepo;
 
         try
         {
@@ -529,6 +532,7 @@ public class MainForm : Form
 
         // Category 11: YARDIM & DESTEK
         AddSidebarCategory("ℹ️ YARDIM & DESTEK", [
+            ("user-guide", "📖", "Kullanım Kılavuzu", (Action)OpenUserGuide),
             ("contact-support", "📞", "İletişim & Destek", (Action)(() => SwitchTab("contact-support")))
         ]);
 
@@ -903,7 +907,7 @@ public class MainForm : Form
         {
             "dashboard" => _dashboardView ??= new DashboardView(_teacherRepo, _enterpriseRepo, _studentRepo, _classRepo, _fieldRepo, _settingRepo, _calendarTaskRepo, SwitchTab, ReloadAllData),
             "task-calendar" => _calendarTasksView ??= new CalendarTasksManagementView(_calendarTaskRepo, SwitchTab),
-            "students" => _studentsView ??= new StudentsView(_studentRepo, _classRepo, _fieldRepo, _enterpriseRepo, _teacherRepo, _settingRepo, _licenseService),
+            "students" => _studentsView ??= new StudentsView(_studentRepo, _classRepo, _fieldRepo, _enterpriseRepo, _teacherRepo, _settingRepo, _licenseService, _placementRepo),
             "student-archive" => _studentArchiveView ??= new StudentArchiveView(_studentRepo, _classRepo, _fieldRepo, _settingRepo),
             "teachers" => _teachersView ??= new TeachersView(_teacherRepo, _fieldRepo, _studentRepo, _enterpriseRepo),
             "enterprises" => _enterprisesView ??= new EnterprisesView(_enterpriseRepo, _groupRepo, _fieldRepo, _studentRepo, _settingRepo, _licenseService),
@@ -916,7 +920,7 @@ public class MainForm : Form
             "forms" => _formsView ??= new FormsView(_teacherRepo, _studentRepo, _enterpriseRepo, _settingRepo, _licenseService),
             "coordinator-docs" or "coordinator-daily-docs" or "coordinator-attendance-docs" => _coordinatorDocsView ??= new CoordinatorDocsView(_teacherRepo, _studentRepo, _enterpriseRepo, _classRepo, _fieldRepo, _settingRepo, _attendanceRepo, _holidayRepo),
             "attendance" => _attendanceView ??= new AttendanceView(_attendanceRepo, _studentRepo, _classRepo, _fieldRepo, _settingRepo),
-            "documents" => _documentsView ??= new DocumentsView(_docRepo, _teacherRepo, _enterpriseRepo, _studentRepo, _fieldRepo, _settingRepo, _holidayRepo),
+            "documents" => _documentsView ??= new DocumentsView(_docRepo, _teacherRepo, _enterpriseRepo, _studentRepo, _fieldRepo, _settingRepo, _holidayRepo, _placementRepo),
             "fees" => _feesView ??= new FeesView(_studentRepo, _attendanceRepo, _classRepo, _enterpriseRepo, _settingRepo, _receiptRepo),
             "settings" or "settings-school" => _settingsView ??= new SettingsView(_settingRepo, _userRepo, SwitchTab, _backupService, _licenseService),
             "settings-insurance" => _insuranceSettingsView ??= new InsuranceSettingsView(_settingRepo),
@@ -1710,6 +1714,29 @@ public class MainForm : Form
         catch { }
 
         SwitchTab(_currentTab);
+    }
+
+    private void OpenUserGuide()
+    {
+        try
+        {
+            string guidePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "Kullanim_Kilavuzu.html");
+            if (!File.Exists(guidePath))
+            {
+                MessageBox.Show("Kullanım kılavuzu dosyası bulunamadı:\n" + guidePath, "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = guidePath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Kullanım kılavuzu açılırken bir hata oluştu:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void OpenAcademicYearRolloverDialog()

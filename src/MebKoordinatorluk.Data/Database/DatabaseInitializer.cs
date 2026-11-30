@@ -221,16 +221,20 @@ public class DatabaseInitializer
                 Notes TEXT
             );
 
-            -- Öğrenci - İşletme Staj Eşleşmeleri (Eski uyumluluk)
+            -- Öğrenci - İşletme Staj Eşleşmeleri & Nakil Tarihçesi
             CREATE TABLE IF NOT EXISTS StudentPlacements (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
-                AcademicYearId INTEGER NOT NULL,
+                AcademicYearId INTEGER NOT NULL DEFAULT 0,
                 StudentId INTEGER NOT NULL,
                 EnterpriseId INTEGER NOT NULL,
+                TeacherId INTEGER NULL,
+                TeacherName TEXT NULL,
                 StartDate TEXT NOT NULL,
                 EndDate TEXT NOT NULL,
                 InternshipDays TEXT,
+                DutyDays TEXT,
                 ContractNo TEXT,
+                SeparationReason TEXT,
                 Status INTEGER NOT NULL DEFAULT 1
             );
 
@@ -430,6 +434,12 @@ public class DatabaseInitializer
         // DocumentTrackingRecords tablosuna geçiş sütunları
         AddColumnIfNotExists(connection, "DocumentTrackingRecords", "TransitionStart", "INTEGER DEFAULT 0");
         AddColumnIfNotExists(connection, "DocumentTrackingRecords", "TransitionEnd", "INTEGER DEFAULT 0");
+
+        // StudentPlacements tablosuna koordinatör öğretmen ve ayrılış nedeni sütunları
+        AddColumnIfNotExists(connection, "StudentPlacements", "TeacherId", "INTEGER");
+        AddColumnIfNotExists(connection, "StudentPlacements", "TeacherName", "TEXT");
+        AddColumnIfNotExists(connection, "StudentPlacements", "DutyDays", "TEXT");
+        AddColumnIfNotExists(connection, "StudentPlacements", "SeparationReason", "TEXT");
 
         try
         {

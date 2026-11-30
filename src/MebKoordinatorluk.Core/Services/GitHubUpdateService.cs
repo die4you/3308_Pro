@@ -8,7 +8,7 @@ public class UpdateCheckResult
 {
     public bool Success { get; set; }
     public bool IsUpdateAvailable { get; set; }
-    public string CurrentVersion { get; set; } = "3.1.0";
+    public string CurrentVersion { get; set; } = "3.2.0";
     public string LatestVersion { get; set; } = "";
     public string ReleaseTitle { get; set; } = "";
     public string ReleaseNotes { get; set; } = "";
@@ -31,7 +31,7 @@ public class UpdateCheckResult
 
 public class GitHubUpdateService
 {
-    public const string CurrentVersion = "3.1.0";
+    public const string CurrentVersion = "3.2.0";
     public const string RepoOwner = "die4you";
     public const string RepoName = "3308_Pro";
 

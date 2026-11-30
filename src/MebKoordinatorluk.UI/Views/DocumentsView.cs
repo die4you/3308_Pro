@@ -21,11 +21,13 @@ public class DocumentsView : UserControl
     private readonly IFieldRepository _fieldRepo;
     private readonly ISettingRepository? _settingRepo;
     private readonly IHolidayRepository? _holidayRepo;
+    private readonly IStudentPlacementRepository? _placementRepo;
 
     private AppSettings _settings = new();
     private List<Teacher> _allTeachers = [];
     private List<Enterprise> _allEnterprises = [];
     private List<Student> _allStudents = [];
+    private List<StudentPlacement> _allPlacements = [];
     private List<DocumentTrackingRecord> _currentMonthRecords = [];
     private DateTime _selectedMonth = DateTime.Today;
     private Button _btnPrevMonth = null!;
@@ -56,7 +58,8 @@ public class DocumentsView : UserControl
         IStudentRepository studentRepo,
         IFieldRepository fieldRepo,
         ISettingRepository? settingRepo = null,
-        IHolidayRepository? holidayRepo = null)
+        IHolidayRepository? holidayRepo = null,
+        IStudentPlacementRepository? placementRepo = null)
     {
         _docRepo = docRepo;
         _teacherRepo = teacherRepo;
@@ -65,6 +68,7 @@ public class DocumentsView : UserControl
         _fieldRepo = fieldRepo;
         _settingRepo = settingRepo;
         _holidayRepo = holidayRepo;
+        _placementRepo = placementRepo;
 
         InitializeComponent();
         LoadDataAsync();
@@ -650,6 +654,7 @@ public class DocumentsView : UserControl
         _allTeachers = (await _teacherRepo.GetAllAsync()).OrderBy(t => t.FullName).ToList();
         _allEnterprises = (await _enterpriseRepo.GetAllAsync()).OrderBy(e => e.Name).ToList();
         _allStudents = (await _studentRepo.GetAllAsync()).ToList();
+        _allPlacements = _placementRepo != null ? (await _placementRepo.GetAllAsync()).ToList() : [];
         var fields = (await _fieldRepo.GetAllAsync()).OrderBy(f => f.Name).ToList();
 
         _cmbFilterField.Items.Clear();
@@ -756,20 +761,55 @@ public class DocumentsView : UserControl
         var selectedTeacher = _cmbFilterTeacher.SelectedIndex > 0 ? _cmbFilterTeacher.SelectedItem?.ToString() : null;
         var statusIdx = _cmbFilterStatus.SelectedIndex;
 
-        // Build teacher-enterprise pairings from student assignments
-        var pairs = _allStudents
-            .Where(s => s.TeacherId.HasValue && s.EnterpriseId.HasValue)
-            .GroupBy(s => (TeacherId: s.TeacherId!.Value, EnterpriseId: s.EnterpriseId!.Value))
+        var monthStart = new DateTime(_selectedMonth.Year, _selectedMonth.Month, 1);
+        var monthEnd = new DateTime(_selectedMonth.Year, _selectedMonth.Month, DateTime.DaysInMonth(_selectedMonth.Year, _selectedMonth.Month));
+
+        // Build teacher-enterprise-student entries combining placement history (for transfers) and current assignments
+        var entries = new List<(int TeacherId, int EnterpriseId, Student Student, DateTime? EffStart, DateTime? EffEnd)>();
+        var coveredByPlacement = new HashSet<(int StudentId, int EnterpriseId)>();
+
+        foreach (var pl in _allPlacements)
+        {
+            if (pl.Status == MebKoordinatorluk.Core.Enums.PlacementStatus.Feshedildi || !pl.TeacherId.HasValue) continue;
+            if (pl.StartDate.Date > monthEnd || pl.EndDate.Date < monthStart) continue;
+
+            var st = _allStudents.FirstOrDefault(s => s.Id == pl.StudentId);
+            if (st == null) continue;
+
+            entries.Add((pl.TeacherId.Value, pl.EnterpriseId, st, pl.StartDate.Date, pl.EndDate.Date));
+            coveredByPlacement.Add((st.Id, pl.EnterpriseId));
+        }
+
+        foreach (var s in _allStudents)
+        {
+            if (!s.TeacherId.HasValue || !s.EnterpriseId.HasValue) continue;
+            if (coveredByPlacement.Contains((s.Id, s.EnterpriseId.Value))) continue;
+
+            // Eğer öğrencinin bu ayda başka bir aktif/tamamlanmış placement kaydı varsa ve şu anki işletmesi henüz sonraki ayda başlıyorsa çakışmayı önle
+            bool hasFuturePlacementOnly = _allPlacements.Any(pl =>
+                pl.StudentId == s.Id &&
+                pl.EnterpriseId == s.EnterpriseId.Value &&
+                pl.Status != MebKoordinatorluk.Core.Enums.PlacementStatus.Feshedildi &&
+                pl.StartDate.Date > monthEnd);
+            if (hasFuturePlacementOnly) continue;
+
+            entries.Add((s.TeacherId.Value, s.EnterpriseId.Value, s, s.SgkEntryDate?.Date, s.SgkExitDate?.Date));
+        }
+
+        var pairs = entries
+            .GroupBy(x => (x.TeacherId, x.EnterpriseId))
             .Select(g =>
             {
                 var t = _allTeachers.FirstOrDefault(x => x.Id == g.Key.TeacherId);
                 var e = _allEnterprises.FirstOrDefault(x => x.Id == g.Key.EnterpriseId);
+                var distinctStudents = g.Select(x => x.Student).GroupBy(st => st.Id).Select(sg => sg.First()).ToList();
                 return new
                 {
                     Teacher = t,
                     Enterprise = e,
-                    Students = g.ToList(),
-                    StudentCount = g.Count()
+                    Entries = g.ToList(),
+                    Students = distinctStudents,
+                    StudentCount = distinctStudents.Count
                 };
             })
             .Where(p => p.Teacher != null && p.Enterprise != null)
@@ -818,6 +858,19 @@ public class DocumentsView : UserControl
             // Görev formundaki ziyaret tarihlerine göre tatil ve geçiş haftası kontrolü
             var rawVisitDates = CoordinatorDocsView.GetMonthlyVisitDates(ent, t, p.Students, _selectedMonth);
             var visitDates = CoordinatorDocsView.GetMonthlyVisitDates(ent, t, p.Students, _selectedMonth, _settings, _settings.PublicHolidays);
+            var activeVisitDates = visitDates.Where(d => p.Entries.Any(e =>
+                (!e.EffStart.HasValue || d.Date >= e.EffStart.Value) &&
+                (!e.EffEnd.HasValue || d.Date <= e.EffEnd.Value))).ToList();
+
+            bool IsWeekTransferExempt(AttendanceWeekGroup? grp)
+            {
+                if (grp == null) return false;
+                var wStart = new DateTime(_selectedMonth.Year, _selectedMonth.Month, grp.StartDay);
+                var wEnd = new DateTime(_selectedMonth.Year, _selectedMonth.Month, grp.EndDay);
+                return !p.Entries.Any(e =>
+                    (!e.EffStart.HasValue || e.EffStart.Value <= wEnd) &&
+                    (!e.EffEnd.HasValue || e.EffEnd.Value >= wStart));
+            }
 
             // MESEM ve ara tatil tespiti: MESEM öğrencileri ara tatilde de işletmeye devam eder
             bool isMesemPair = p.Students.Any(s => FeeCalculator.IsMesem(s, null));
@@ -834,16 +887,21 @@ public class DocumentsView : UserControl
             bool isW3Holiday = w3Grp != null && rawVisitDates.Any(d => d.Day >= w3Grp.StartDay && d.Day <= w3Grp.EndDay) && !visitDates.Any(d => d.Day >= w3Grp.StartDay && d.Day <= w3Grp.EndDay);
             bool isW4Holiday = w4Grp != null && rawVisitDates.Any(d => d.Day >= w4Grp.StartDay && d.Day <= w4Grp.EndDay) && !visitDates.Any(d => d.Day >= w4Grp.StartDay && d.Day <= w4Grp.EndDay);
 
-            bool isW1Exempt = isW1Break || isW1Holiday;
-            bool isW2Exempt = isW2Break || isW2Holiday;
-            bool isW3Exempt = isW3Break || isW3Holiday;
-            bool isW4Exempt = isW4Break || isW4Holiday;
+            bool isW1Transfer = IsWeekTransferExempt(w1Grp);
+            bool isW2Transfer = IsWeekTransferExempt(w2Grp);
+            bool isW3Transfer = IsWeekTransferExempt(w3Grp);
+            bool isW4Transfer = IsWeekTransferExempt(w4Grp);
+
+            bool isW1Exempt = isW1Break || isW1Holiday || isW1Transfer;
+            bool isW2Exempt = isW2Break || isW2Holiday || isW2Transfer;
+            bool isW3Exempt = isW3Break || isW3Holiday || isW3Transfer;
+            bool isW4Exempt = isW4Break || isW4Holiday || isW4Transfer;
 
             bool hasDutyTransStart = hasTransStart && startGrp != null && !isTransStartBreak &&
-                visitDates.Any(d => d.Day >= startGrp.StartDay && d.Day <= startGrp.EndDay);
+                activeVisitDates.Any(d => d.Day >= startGrp.StartDay && d.Day <= startGrp.EndDay);
 
             bool hasDutyTransEnd = hasTransEnd && endGrp != null && !isTransEndBreak &&
-                visitDates.Any(d => d.Day >= endGrp.StartDay && d.Day <= endGrp.EndDay);
+                activeVisitDates.Any(d => d.Day >= endGrp.StartDay && d.Day <= endGrp.EndDay);
 
             var rec = _currentMonthRecords.FirstOrDefault(r => r.TeacherId == t.Id && r.EnterpriseId == ent.Id);
             bool transS = hasDutyTransStart && (rec?.TransitionStartDelivered ?? false);
@@ -911,33 +969,30 @@ public class DocumentsView : UserControl
                 }
             }
 
-            // Ara tatil veya resmî tatil nedeniyle muaf olan haftaları pasifleştir (— ve kilitli)
+            // Ara tatil, resmî tatil veya nakil nedeniyle muaf olan haftaları pasifleştir (— ve kilitli)
+            static string GetExemptReason(bool isBreak, bool isHoliday) =>
+                isBreak ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
+                : isHoliday ? "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)"
+                : "Öğrenci bu haftada ilgili işletmede değildi (Nakil / Ayrılış - Muaf)";
+
             if (isW1Exempt && _grid.Columns.Contains("colW1"))
             {
-                addedRow.Cells["colW1"] = CreateExemptCell(isW1Break
-                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
-                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW1"] = CreateExemptCell(GetExemptReason(isW1Break, isW1Holiday));
                 addedRow.Cells["colW1"].ReadOnly = true;
             }
             if (isW2Exempt && _grid.Columns.Contains("colW2"))
             {
-                addedRow.Cells["colW2"] = CreateExemptCell(isW2Break
-                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
-                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW2"] = CreateExemptCell(GetExemptReason(isW2Break, isW2Holiday));
                 addedRow.Cells["colW2"].ReadOnly = true;
             }
             if (isW3Exempt && _grid.Columns.Contains("colW3"))
             {
-                addedRow.Cells["colW3"] = CreateExemptCell(isW3Break
-                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
-                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW3"] = CreateExemptCell(GetExemptReason(isW3Break, isW3Holiday));
                 addedRow.Cells["colW3"].ReadOnly = true;
             }
             if (isW4Exempt && _grid.Columns.Contains("colW4"))
             {
-                addedRow.Cells["colW4"] = CreateExemptCell(isW4Break
-                    ? "Ara tatil nedeniyle koordinatörlük görevi bulunmamaktadır (Muaf)"
-                    : "Resmî tatil / bayram nedeniyle bu hafta koordinatörlük görevi bulunmamaktadır (Muaf)");
+                addedRow.Cells["colW4"] = CreateExemptCell(GetExemptReason(isW4Break, isW4Holiday));
                 addedRow.Cells["colW4"].ReadOnly = true;
             }
 

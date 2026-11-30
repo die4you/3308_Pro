@@ -18,6 +18,7 @@ public class StudentsView : UserControl
     private readonly ITeacherRepository _teacherRepo;
     private readonly ISettingRepository? _settingRepo;
     private readonly ILicenseService? _licenseService;
+    private readonly IStudentPlacementRepository? _placementRepo;
 
     private List<Student> _allStudents = [];
     private List<SchoolClass> _classes = [];
@@ -53,7 +54,8 @@ public class StudentsView : UserControl
         IEnterpriseRepository enterpriseRepo,
         ITeacherRepository teacherRepo,
         ISettingRepository? settingRepo = null,
-        ILicenseService? licenseService = null)
+        ILicenseService? licenseService = null,
+        IStudentPlacementRepository? placementRepo = null)
     {
         _studentRepo = studentRepo;
         _classRepo = classRepo;
@@ -62,6 +64,7 @@ public class StudentsView : UserControl
         _teacherRepo = teacherRepo;
         _settingRepo = settingRepo;
         _licenseService = licenseService;
+        _placementRepo = placementRepo;
 
         InitializeComponent();
         LoadLookupsAndDataAsync();
@@ -520,6 +523,34 @@ public class StudentsView : UserControl
         _grid.CellClick += Grid_CellContentClick;
         _grid.ColumnHeaderMouseClick += Grid_ColumnHeaderMouseClick;
         _grid.CellPainting += Grid_CellPainting;
+
+        // Sağ Tık Menüsü (İşletme Değiştir & Düzenle)
+        if (MebKoordinatorluk.Core.Security.CurrentUserSession.IsAdmin)
+        {
+            var rowMenu = new ContextMenuStrip { Font = new Font("Segoe UI", 9f) };
+            rowMenu.Items.Add("🏢 İşletme Değiştir / Tarihçe", null, (s, e) =>
+            {
+                if (_grid.CurrentRow?.Tag is Student st) OpenEnterpriseTransferDialog(st);
+            });
+            rowMenu.Items.Add("✏️ Öğrenci Bilgilerini Düzenle", null, (s, e) =>
+            {
+                if (_grid.CurrentRow?.Tag is Student st) OpenStudentDialog(st);
+            });
+            _grid.ContextMenuStrip = rowMenu;
+            _grid.MouseDown += (s, e) =>
+            {
+                if (e.Button == MouseButtons.Right)
+                {
+                    var hit = _grid.HitTest(e.X, e.Y);
+                    if (hit.RowIndex >= 0)
+                    {
+                        _grid.ClearSelection();
+                        _grid.Rows[hit.RowIndex].Selected = true;
+                        _grid.CurrentCell = _grid.Rows[hit.RowIndex].Cells[Math.Max(1, hit.ColumnIndex)];
+                    }
+                }
+            };
+        }
 
         _grid.SortCompare += (s, e) =>
         {
@@ -1140,6 +1171,28 @@ public class StudentsView : UserControl
         }
         _lblSelectedCountBadge.Text = $"{_selectedStudentIds.Count} öğrenci seçildi";
         _grid.Refresh();
+    }
+
+    private void OpenEnterpriseTransferDialog(Student student)
+    {
+        if (_placementRepo == null)
+        {
+            MessageBox.Show("Yerleştirme servisi başlatılamadı.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        using var dlg = new EnterpriseTransferDialog(
+            student,
+            _enterprises,
+            _teachers,
+            _allStudents,
+            _placementRepo,
+            _studentRepo);
+
+        if (dlg.ShowDialog(this) == DialogResult.OK && dlg.TransferCompleted)
+        {
+            LoadLookupsAndDataAsync();
+        }
     }
 
     private void Grid_CellContentClick(object? sender, DataGridViewCellEventArgs e)

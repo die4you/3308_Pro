@@ -27,12 +27,33 @@ public class StudentPlacementRepository : IStudentPlacementRepository
             FROM StudentPlacements sp
             INNER JOIN Students s ON sp.StudentId = s.Id
             INNER JOIN Enterprises e ON sp.EnterpriseId = e.Id
-            INNER JOIN AcademicYears ay ON sp.AcademicYearId = ay.Id
+            LEFT JOIN AcademicYears ay ON sp.AcademicYearId = ay.Id
             LEFT JOIN Departments d ON s.DepartmentId = d.Id
             WHERE (@YearId IS NULL OR sp.AcademicYearId = @YearId)
             ORDER BY e.Name, s.FirstName, s.LastName;
         ";
         return await conn.QueryAsync<StudentPlacement>(sql, new { YearId = academicYearId });
+    }
+
+    public async Task<IEnumerable<StudentPlacement>> GetByStudentIdAsync(int studentId)
+    {
+        using var conn = _factory.CreateConnection();
+        const string sql = @"
+            SELECT sp.*,
+                   s.FirstName || ' ' || s.LastName AS StudentFullName,
+                   s.StudentNumber AS StudentNumber,
+                   e.Name AS EnterpriseName,
+                   ay.Name || ' - ' || ay.Term || '. Dönem' AS AcademicYearName,
+                   d.Name || CASE WHEN d.SubBranch IS NOT NULL AND d.SubBranch <> '' THEN ' / ' || d.SubBranch ELSE '' END AS DepartmentName
+            FROM StudentPlacements sp
+            INNER JOIN Students s ON sp.StudentId = s.Id
+            INNER JOIN Enterprises e ON sp.EnterpriseId = e.Id
+            LEFT JOIN AcademicYears ay ON sp.AcademicYearId = ay.Id
+            LEFT JOIN Departments d ON s.DepartmentId = d.Id
+            WHERE sp.StudentId = @StudentId
+            ORDER BY sp.StartDate DESC, sp.Id DESC;
+        ";
+        return await conn.QueryAsync<StudentPlacement>(sql, new { StudentId = studentId });
     }
 
     public async Task<StudentPlacement?> GetByIdAsync(int id)
@@ -48,7 +69,7 @@ public class StudentPlacementRepository : IStudentPlacementRepository
             FROM StudentPlacements sp
             INNER JOIN Students s ON sp.StudentId = s.Id
             INNER JOIN Enterprises e ON sp.EnterpriseId = e.Id
-            INNER JOIN AcademicYears ay ON sp.AcademicYearId = ay.Id
+            LEFT JOIN AcademicYears ay ON sp.AcademicYearId = ay.Id
             LEFT JOIN Departments d ON s.DepartmentId = d.Id
             WHERE sp.Id = @Id;
         ";
@@ -72,18 +93,22 @@ public class StudentPlacementRepository : IStudentPlacementRepository
     {
         using var conn = _factory.CreateConnection();
         const string sql = @"
-            INSERT INTO StudentPlacements (AcademicYearId, StudentId, EnterpriseId, StartDate, EndDate, InternshipDays, ContractNo, Status)
-            VALUES (@AcademicYearId, @StudentId, @EnterpriseId, @StartDate, @EndDate, @InternshipDays, @ContractNo, @Status);
+            INSERT INTO StudentPlacements (AcademicYearId, StudentId, EnterpriseId, TeacherId, TeacherName, StartDate, EndDate, InternshipDays, DutyDays, ContractNo, SeparationReason, Status)
+            VALUES (@AcademicYearId, @StudentId, @EnterpriseId, @TeacherId, @TeacherName, @StartDate, @EndDate, @InternshipDays, @DutyDays, @ContractNo, @SeparationReason, @Status);
             SELECT last_insert_rowid();";
         return await conn.ExecuteScalarAsync<int>(sql, new
         {
             placement.AcademicYearId,
             placement.StudentId,
             placement.EnterpriseId,
+            placement.TeacherId,
+            placement.TeacherName,
             StartDate = placement.StartDate.ToString("yyyy-MM-dd"),
             EndDate = placement.EndDate.ToString("yyyy-MM-dd"),
             placement.InternshipDays,
+            placement.DutyDays,
             placement.ContractNo,
+            placement.SeparationReason,
             Status = (int)placement.Status
         });
     }
@@ -96,10 +121,14 @@ public class StudentPlacementRepository : IStudentPlacementRepository
                 AcademicYearId = @AcademicYearId,
                 StudentId = @StudentId,
                 EnterpriseId = @EnterpriseId,
+                TeacherId = @TeacherId,
+                TeacherName = @TeacherName,
                 StartDate = @StartDate,
                 EndDate = @EndDate,
                 InternshipDays = @InternshipDays,
+                DutyDays = @DutyDays,
                 ContractNo = @ContractNo,
+                SeparationReason = @SeparationReason,
                 Status = @Status
             WHERE Id = @Id;";
         var affected = await conn.ExecuteAsync(sql, new
@@ -108,10 +137,14 @@ public class StudentPlacementRepository : IStudentPlacementRepository
             placement.AcademicYearId,
             placement.StudentId,
             placement.EnterpriseId,
+            placement.TeacherId,
+            placement.TeacherName,
             StartDate = placement.StartDate.ToString("yyyy-MM-dd"),
             EndDate = placement.EndDate.ToString("yyyy-MM-dd"),
             placement.InternshipDays,
+            placement.DutyDays,
             placement.ContractNo,
+            placement.SeparationReason,
             Status = (int)placement.Status
         });
         return affected > 0;

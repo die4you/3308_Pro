@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3308 Pro v3.2 — Detaylı Kullanım Kılavuzu</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #eff6ff;
+      --accent: #0284c7;
+      --success: #047857;
+      --success-bg: #ecfdf5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --bg: #f8fafc;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.65;
+      display: flex;
+      min-height: 100vh;
+    }
+    /* Sidebar */
+    aside {
+      width: 290px;
+      background: #0f172a;
+      color: #e2e8f0;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #1e293b;
+      z-index: 10;
+    }
+    .brand {
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand span.ver {
+      font-size: 0.72rem;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .brand p {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+    .search-box {
+      padding: 12px 16px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .search-box input:focus {
+      border-color: #38bdf8;
+    }
+    nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 24px;
+    }
+    nav a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      margin: 2px 0;
+      color: #cbd5e1;
+      text-decoration: none;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      transition: all 0.15s;
+    }
+    nav a:hover, nav a.active {
+      background: #1e293b;
+      color: #38bdf8;
+      font-weight: 600;
+    }
+    .sidebar-actions {
+      padding: 12px 16px;
+      border-top: 1px solid #1e293b;
+    }
+    .btn-print {
+      width: 100%;
+      padding: 10px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    .btn-print:hover { background: #0369a1; }
+
+    /* Main Content */
+    main {
+      margin-left: 290px;
+      flex: 1;
+      padding: 32px 44px 80px;
+      max-width: 1080px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1e3a8a 0%, #0284c7 100%);
+      color: #fff;
+      padding: 28px 32px;
+      border-radius: 16px;
+      margin-bottom: 28px;
+      box-shadow: 0 10px 25px rgba(30, 58, 138, 0.15);
+    }
+    .hero h2 { margin: 0 0 8px; font-size: 1.6rem; }
+    .hero p { margin: 0; opacity: 0.92; font-size: 0.96rem; }
+
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 30px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    section h2 {
+      margin: 0 0 14px;
+      font-size: 1.28rem;
+      color: var(--primary);
+      border-bottom: 2px solid var(--primary-light);
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    section h3 {
+      margin: 20px 0 8px;
+      font-size: 1.02rem;
+      color: #0f172a;
+    }
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+
+    .callout {
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin: 14px 0;
+      border-left: 4px solid;
+      font-size: 0.92rem;
+    }
+    .callout.info { background: var(--primary-light); border-color: var(--accent); color: #1e3a8a; }
+    .callout.tip { background: var(--success-bg); border-color: var(--success); color: #065f46; }
+    .callout.warn { background: var(--warn-bg); border-color: #d97706; color: #92400e; }
+    .callout.danger { background: var(--danger-bg); border-color: var(--danger); color: #991b1b; }
+
+    .diagram-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .diagram-card svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .diagram-caption {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 18px;
+      font-size: 0.9rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 9px 12px;
+      text-align: left;
+    }
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 600;
+    }
+    kbd {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 0.82rem;
+      font-family: Consolas, monospace;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-green { background: #d1fae5; color: #065f46; }
+    .badge-amber { background: #fef3c7; color: #92400e; }
+    .badge-gray { background: #e2e8f0; color: #475569; }
+
+    .step-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .step-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .step-box .num {
+      display: inline-flex;
+      width: 24px; height: 24px;
+      align-items: center; justify-content: center;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 50%;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+
+    @media print {
+      aside { display: none; }
+      main { margin-left: 0; padding: 12px; max-width: 100%; }
+      section { break-inside: avoid; box-shadow: none; }
+      .hero { background: #1e3a8a !important; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+
+<aside>
+  <div class="brand">
+    <h1>📘 3308 Pro <span class="ver">v3.2</span></h1>
+    <p>MEB Koordinatörlük &amp; Beceri Eğitimi Sistemi</p>
+  </div>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="🔍 Kılavuzda ara (ör. SGK, ara tatil)..." oninput="filterSections()" />
+  </div>
+  <nav id="toc">
+    <a href="#giris">1. Genel Bakış &amp; Arayüz</a>
+    <a href="#ilk-kurulum">2. İlk Kurulum &amp; Kurum Ayarları</a>
+    <a href="#tatiller">3. Tatil Kayıtları &amp; Ara Tatil</a>
+    <a href="#veriler">4. Alan, Sınıf, Öğretmen &amp; İşletme</a>
+    <a href="#ogrenciler">5. Öğrenciler &amp; e-Okul Aktarımı</a>
+    <a href="#nakil">6. Öğrenci İşletme Değişikliği</a>
+    <a href="#dagitim">7. Akıllı Dağıtım &amp; Görev Formu</a>
+    <a href="#sgk">8. SGK İşlemleri &amp; XML Üretimi</a>
+    <a href="#takip">9. Devamsızlık, Bordro &amp; Evrak Takip</a>
+    <a href="#evraklar">10. Koordinatör Evrakları (Ek-1)</a>
+    <a href="#yedekleme">11. Yedekleme, Yıl Devri &amp; Yetki</a>
+    <a href="#sss">12. Sık Sorulan Sorular (SSS)</a>
+  </nav>
+  <div class="sidebar-actions">
+    <button class="btn-print" onclick="window.print()">🖨️ Yazdır / PDF Kaydet</button>
+  </div>
+</aside>
+
+<main>
+  <div class="hero">
+    <h2>3308 Pro — Resmî Kullanım Kılavuzu</h2>
+    <p>Mesleki ve Teknik Anadolu Liseleri ile MESEM kurumları için 3308 sayılı kanun kapsamındaki tüm koordinatörlük, SGK bildirge, devam-devamsızlık, devlet katkısı bordro ve evrak takip süreçlerinin adım adım rehberi.</p>
+  </div>
+
+  <!-- 1. GENEL BAKIŞ -->
+  <section id="giris">
+    <h2>1. Genel Bakış ve Ekran Yapısı</h2>
+    <p><strong>3308 Pro</strong>, sol tarafta kategorilere ayrılmış gezinme menüsü, üstte aktif dönem/lisans bilgisi ve ortada çalışma alanından oluşur.</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 820 340" xmlns="http://www.w3.org/2000/svg">
+        <!-- Frame -->
+        <rect x="4" y="4" width="812" height="332" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+        <!-- Top Bar -->
+        <rect x="4" y="4" width="812" height="46" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+        <text x="22" y="32" font-family="Segoe UI" font-size="14" font-weight="bold" fill="#1e3a8a">🏫 3308 PRO — Okul Adı</text>
+        <rect x="480" y="13" width="130" height="26" rx="6" fill="#eff6ff" stroke="#93c5fd"/>
+        <text x="494" y="30" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e40af">📅 2026-2027</text>
+        <rect x="622" y="13" width="175" height="26" rx="6" fill="#ecfdf5" stroke="#6ee7b7"/>
+        <text x="635" y="30" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#047857">✓ Tam Sürüm Aktif</text>
+
+        <!-- Sidebar -->
+        <rect x="4" y="50" width="195" height="286" fill="#1e3a8a"/>
+        <text x="18" y="76" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#93c5fd">📊 GENEL</text>
+        <rect x="12" y="84" width="178" height="26" rx="5" fill="#0284c7"/>
+        <text x="22" y="101" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#ffffff">🏠 Ana Sayfa</text>
+        <text x="18" y="130" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#93c5fd">👥 KAYIT &amp; YÖNETİM</text>
+        <text x="22" y="150" font-family="Segoe UI" font-size="11" fill="#e2e8f0">🎓 Öğrenciler</text>
+        <text x="22" y="170" font-family="Segoe UI" font-size="11" fill="#e2e8f0">🏭 İşletmeler</text>
+        <text x="22" y="190" font-family="Segoe UI" font-size="11" fill="#e2e8f0">👨‍🏫 Öğretmenler</text>
+        <text x="18" y="218" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#93c5fd">🛡️ SİGORTA &amp; TATİL</text>
+        <text x="22" y="238" font-family="Segoe UI" font-size="11" fill="#e2e8f0">📄 XML e-Bildirge / Giriş</text>
+        <text x="22" y="258" font-family="Segoe UI" font-size="11" fill="#fde68a">🏖️ Tatil Kayıtları</text>
+        <text x="18" y="286" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#93c5fd">📑 RAPOR &amp; EVRAK</text>
+        <text x="22" y="306" font-family="Segoe UI" font-size="11" fill="#e2e8f0">📋 Devamsızlık / Bordro</text>
+        <text x="22" y="324" font-family="Segoe UI" font-size="11" fill="#e2e8f0">📑 Evrak Takip / Ek-1</text>
+
+        <!-- Content Area Cards -->
+        <rect x="215" y="66" width="135" height="68" rx="8" fill="#eff6ff" stroke="#bfdbfe"/>
+        <text x="228" y="88" font-family="Segoe UI" font-size="11" fill="#1e40af">Toplam Öğrenci</text>
+        <text x="228" y="118" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#1e3a8a">248</text>
+
+        <rect x="362" y="66" width="135" height="68" rx="8" fill="#ecfdf5" stroke="#a7f3d0"/>
+        <text x="375" y="88" font-family="Segoe UI" font-size="11" fill="#065f46">Aktif İşletme</text>
+        <text x="375" y="118" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#047857">64</text>
+
+        <rect x="509" y="66" width="135" height="68" rx="8" fill="#fffbeb" stroke="#fde68a"/>
+        <text x="522" y="88" font-family="Segoe UI" font-size="11" fill="#92400e">Koordinatör Öğr.</text>
+        <text x="522" y="118" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#b45309">22</text>
+
+        <rect x="656" y="66" width="142" height="68" rx="8" fill="#fef2f2" stroke="#fecaca"/>
+        <text x="668" y="88" font-family="Segoe UI" font-size="11" fill="#991b1b">Eksik SGK / Evrak</text>
+        <text x="668" y="118" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#b91c1c">3</text>
+
+        <!-- Workflow Banner -->
+        <rect x="215" y="152" width="583" height="165" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+        <text x="232" y="178" font-family="Segoe UI" font-size="13" font-weight="bold" fill="#0f172a">📅 Önerilen Başlangıç Sırası (Adım Adım)</text>
+        <rect x="232" y="196" width="122" height="44" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+        <text x="242" y="216" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e3a8a">1. Kurum Ayarı</text>
+        <text x="242" y="232" font-family="Segoe UI" font-size="10" fill="#64748b">Okul &amp; Asgari Ücret</text>
+
+        <text x="360" y="222" font-family="Segoe UI" font-size="16" fill="#0284c7">→</text>
+        <rect x="378" y="196" width="122" height="44" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+        <text x="388" y="216" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e3a8a">2. Tatil Takvimi</text>
+        <text x="388" y="232" font-family="Segoe UI" font-size="10" fill="#64748b">Ara Tatil &amp; Bayram</text>
+
+        <text x="506" y="222" font-family="Segoe UI" font-size="16" fill="#0284c7">→</text>
+        <rect x="524" y="196" width="122" height="44" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+        <text x="534" y="216" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e3a8a">3. Veri Aktarımı</text>
+        <text x="534" y="232" font-family="Segoe UI" font-size="10" fill="#64748b">e-Okul &amp; İşletme</text>
+
+        <text x="652" y="222" font-family="Segoe UI" font-size="16" fill="#0284c7">→</text>
+        <rect x="670" y="196" width="114" height="44" rx="6" fill="#ffffff" stroke="#93c5fd"/>
+        <text x="680" y="216" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e3a8a">4. Dağıtım &amp; SGK</text>
+        <text x="680" y="232" font-family="Segoe UI" font-size="10" fill="#64748b">XML &amp; Evraklar</text>
+
+        <text x="232" y="276" font-family="Segoe UI" font-size="11" fill="#475569">💡 İpucu: Sol menüdeki daralt (☰) butonuyla menüyü simge moduna geçirebilirsiniz.</text>
+        <text x="232" y="296" font-family="Segoe UI" font-size="11" fill="#475569">💡 Tüm tarih kutularına klavyeden 15052008 gibi yazarak akıcı giriş yapabilirsiniz.</text>
+      </svg>
+      <div class="diagram-caption">Şekil 1: 3308 Pro Ana Arayüz Düzeni ve Önerilen Kurulum Akışı</div>
+    </div>
+  </section>
+
+  <!-- 2. İLK KURULUM -->
+  <section id="ilk-kurulum">
+    <h2>2. İlk Kurulum, Lisanslama ve Kurum Ayarları</h2>
+    <div class="step-grid">
+      <div class="step-box">
+        <p><span class="num">1</span><strong>Yönetici Girişi</strong></p>
+        <p>İlk açılışta varsayılan yönetici bilgileriyle giriş yapın. Güvenlik için <strong>Sistem Ayarları → Kullanıcı Yönetimi</strong> ekranından şifrenizi değiştirin.</p>
+      </div>
+      <div class="step-box">
+        <p><span class="num">2</span><strong>Kurum &amp; İmza Bilgileri</strong></p>
+        <p><strong>Sistem Ayarları → Genel Okul Ayarları</strong> bölümünden Valilik, İlçe MEM, <strong>Kurum Kodu</strong>, Okul Adı, Müdür ve Müdür Yardımcısı adlarını girin.</p>
+      </div>
+      <div class="step-box">
+        <p><span class="num">3</span><strong>Asgari Ücret Tanımı</strong></p>
+        <p>Geçerli yılın <strong>Net Asgari Ücretini</strong> kaydedin. Brüt ücret (SGK PEK) sistem tarafından otomatik <code>Net / 0.85</code> formülüyle hesaplanır.</p>
+      </div>
+    </div>
+
+    <h3>Lisans Etkinleştirme</h3>
+    <p><strong>Yardım &amp; Destek → İletişim &amp; Destek</strong> ekranından <strong>Makine Kodunuzu (HWID)</strong> kopyalayıp lisans anahtarınızı girdiğinizde tüm kısıtlamalar kalkar.</p>
+    <div class="callout warn">
+      <strong>Demo Sürüm Sınırları:</strong> Lisans etkinleştirilmeden program en fazla <strong>5 öğrenci, 3 işletme ve 1 öğretmen</strong> kaydına izin verir; Excel/XML dışa aktarımları kapalıdır ve çıktılarda <em>DEMO</em> filigranı görünür.
+    </div>
+  </section>
+
+  <!-- 3. TATİL KAYITLARI -->
+  <section id="tatiller">
+    <h2>3. Tatil Kayıtları (Ara Tatiller &amp; Resmî / Dinî Bayramlar)</h2>
+    <p>Sol menüde <strong>🛡️ Sigorta İşlemleri → 🏖️ Tatil Kayıtları</strong> ekranı okulunuzun tüm tatil kurallarını tek merkezden yönetir.</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 760 210" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="4" width="752" height="202" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+        <!-- Left Box: Ara Tatil -->
+        <rect x="18" y="18" width="350" height="174" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
+        <text x="34" y="44" font-family="Segoe UI" font-size="13" font-weight="bold" fill="#1e40af">🗓️ 1. ve 2. Ara Tatil</text>
+        <rect x="34" y="58" width="318" height="44" rx="6" fill="#ffffff" stroke="#bfdbfe"/>
+        <text x="44" y="77" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#1e3a8a">Örgün Eğitim (Anadolu / Teknik Lise):</text>
+        <text x="44" y="93" font-family="Segoe UI" font-size="11" fill="#b45309">⏸️ Koordinatörlük durur — Evrak Takip: Muaf (—)</text>
+        <rect x="34" y="112" width="318" height="44" rx="6" fill="#ecfdf5" stroke="#6ee7b7"/>
+        <text x="44" y="131" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#065f46">MESEM (Çıraklık / Kalfalık):</text>
+        <text x="44" y="147" font-family="Segoe UI" font-size="11" fill="#047857">✅ Eğitim devam eder — Evraklar basılır &amp; aktif kalır</text>
+
+        <!-- Right Box: Resmi Bayram -->
+        <rect x="392" y="18" width="350" height="174" rx="8" fill="#ecfdf5" stroke="#10b981"/>
+        <text x="408" y="44" font-family="Segoe UI" font-size="13" font-weight="bold" fill="#065f46">🇹🇷 Resmî Tatiller &amp; Dinî Bayramlar</text>
+        <rect x="408" y="58" width="318" height="32" rx="6" fill="#1e3a8a"/>
+        <text x="442" y="79" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#ffffff">📅 Varsayılanları Yükle (29 Ekim, 23 Nisan...)</text>
+        <rect x="408" y="100" width="318" height="72" rx="6" fill="#ffffff" stroke="#a7f3d0"/>
+        <text x="418" y="120" font-family="Segoe UI" font-size="11" font-weight="bold" fill="#0f172a">Tüm Öğrenciler (Örgün + MESEM):</text>
+        <text x="418" y="138" font-family="Segoe UI" font-size="11" fill="#475569">• Ziyaret tarihleri Ek-1 ve Günlük Formdan düşer.</text>
+        <text x="418" y="156" font-family="Segoe UI" font-size="11" fill="#475569">• Tamamı tatile gelen hafta Evrak Takip'te Muaf (—) olur.</text>
+      </svg>
+      <div class="diagram-caption">Şekil 2: Tatil Türlerinin Örgün Eğitim ve MESEM Evraklarına Etkisi</div>
+    </div>
+
+    <ol>
+      <li><strong>Ara Tatiller:</strong> Üst karttan 1. ve 2. Ara Tatil başlangıç-bitiş tarihlerini girip <strong>💾 Ara Tatilleri Kaydet</strong> butonuna basın.</li>
+      <li><strong>Sabit Resmî Tatiller:</strong> Alt kartta <strong>📅 Varsayılanları Yükle</strong> butonuna bastığınızda <em>29 Ekim, 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs ve 15 Temmuz</em> otomatik eklenir.</li>
+      <li><strong>Dinî Bayramlar:</strong> Başlangıç–Bitiş tarih aralığını seçip (ör. Ramazan Bayramı 3 gün) <strong>➕ Ekle</strong> butonuna basmanız yeterlidir.</li>
+    </ol>
+  </section>
+
+  <!-- 4. ALAN, SINIF, ÖĞRETMEN, İŞLETME -->
+  <section id="veriler">
+    <h2>4. Alan, Sınıf, Öğretmen ve İşletme Yönetimi</h2>
+    <ul>
+      <li><strong>Alanlar &amp; Sınıflar:</strong> Önce okulunuzdaki alan/dalları tanımlayın, ardından sınıfları açarken staj günlerini (Pazartesi–Cuma), kurum türünü (<em>Örgün / MESEM</em>) ve staj başlangıç-bitiş tarihlerini belirleyin.</li>
+      <li><strong>Öğretmenler:</strong> Öğretmen listesini tek tek ekleyebilir veya Excel şablonuyla toplu yükleyebilirsiniz. Her öğretmenin <strong>Koordinatörlük Günü</strong> ve <strong>Azami Haftalık Saati</strong> akıllı dağıtımda esas alınır.</li>
+      <li><strong>İşletmeler &amp; Adres Grupları:</strong> İşletmeleri bölge/adres grubuna göre gruplayabilir, öğrenci kontenjanını, usta öğretici adını, IBAN/vergi no bilgilerini ve devlet katkısı durumunu (<em>İstiyor 2/3 Katkı / İstemiyor Tam Maliyet</em>) tanımlayabilirsiniz.</li>
+    </ul>
+  </section>
+
+  <!-- 5. ÖĞRENCİLER & E-OKUL -->
+  <section id="ogrenciler">
+    <h2>5. Öğrenciler ve e-Okul'dan Toplu Aktarım</h2>
+    <p>Öğrencileri tek tek eklemek yerine <strong>📥 Veri Aktarımı</strong> menüsündeki sihirbazları kullanabilirsiniz:</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Menü</th>
+          <th>Kullanılan e-Okul / Excel Raporu</th>
+          <th>Ne İşe Yarar?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>📥 e-Okul Sınıf Yükle</strong></td>
+          <td><code>OOG01001R020</code> Şube Listesi</td>
+          <td>Öğrenci no, ad-soyad ve sınıfları topluca sisteme alır.</td>
+        </tr>
+        <tr>
+          <td><strong>🆔 e-Okul TCKN / D.Tarihi</strong></td>
+          <td><code>090</code> Nolu Kimlik Raporu</td>
+          <td>Mevcut öğrencilere T.C. Kimlik No ve Doğum Tarihlerini otomatik eşleştirir.</td>
+        </tr>
+        <tr>
+          <td><strong>💳 Öğrenci IBAN Yükle</strong></td>
+          <td>Excel IBAN Listesi</td>
+          <td>Öğrencilerin banka IBAN numaralarını topluca işler.</td>
+        </tr>
+        <tr>
+          <td><strong>📞 Öğrenci / Veli Telefon Yükle</strong></td>
+          <td>e-Okul İletişim Excel'i</td>
+          <td>Öğrenci telefonu, Veli adı-soyadı ve Veli telefonunu topluca eşleştirir.</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout info">
+      <strong>Akıllı Tarih Girişi:</strong> Doğum tarihi, işe giriş veya çıkış tarihlerini yazarken klavyeden doğrudan rakamları (ör. <kbd>26012011</kbd>) yazabilirsiniz; imleç noktaları otomatik atlayarak sağa doğru ilerler. İsterseniz sağdaki <strong>📅</strong> simgesinden takvimle de seçebilirsiniz.
+    </div>
+  </section>
+
+  <!-- 6. İŞLETME DEĞİŞİKLİĞİ -->
+  <section id="nakil">
+    <h2>6. Öğrenci İşletme Değişikliği ve Staj Tarihçesi</h2>
+    <p>Eğitim yılı içinde bir öğrencinin işletmesi (ve gerekiyorsa koordinatör öğretmeni) değiştiğinde geçmiş kayıtların silinmemesi için <strong>İşletme Değiştir</strong> penceresini kullanın:</p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 760 170" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="4" width="752" height="162" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+        <rect x="20" y="24" width="210" height="72" rx="8" fill="#fffbeb" stroke="#f59e0b"/>
+        <text x="32" y="48" font-family="Segoe UI" font-size="12" font-weight="bold" fill="#92400e">1. Eski İşletme (Kapatılır)</text>
+        <text x="32" y="66" font-family="Segoe UI" font-size="11" fill="#78350f">Ayrılış Tarihi: 14.11.2026</text>
+        <text x="32" y="83" font-family="Segoe UI" font-size="11" fill="#78350f">Eski Öğretmen &amp; Evraklar Korunur</text>
+
+        <text x="245" y="65" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#0284c7">→</text>
+
+        <rect x="275" y="24" width="220" height="72" rx="8" fill="#ecfdf5" stroke="#10b981"/>
+        <text x="287" y="48" font-family="Segoe UI" font-size="12" font-weight="bold" fill="#065f46">2. Yeni İşletme (Aktif Olur)</text>
+        <text x="287" y="66" font-family="Segoe UI" font-size="11" fill="#064e3b">Başlangıç: 15.11.2026</text>
+        <text x="287" y="83" font-family="Segoe UI" font-size="11" fill="#064e3b">Yeni Öğretmen + SGK Giriş Güncelleme</text>
+
+        <text x="510" y="65" font-family="Segoe UI" font-size="22" font-weight="bold" fill="#0284c7">→</text>
+
+        <rect x="540" y="24" width="200" height="72" rx="8" fill="#eff6ff" stroke="#3b82f6"/>
+        <text x="552" y="48" font-family="Segoe UI" font-size="12" font-weight="bold" fill="#1e40af">3. Evrak Takip Uyumu</text>
+        <text x="552" y="66" font-family="Segoe UI" font-size="11" fill="#1e3a8a">Eski işl. 3-4. hafta: Muaf (—)</text>
+        <text x="552" y="83" font-family="Segoe UI" font-size="11" fill="#1e3a8a">Yeni işl. 1-2. hafta: Muaf (—)</text>
+
+        <text x="22" y="130" font-family="Segoe UI" font-size="11.5" font-weight="bold" fill="#334155">🖱️ Erişim: Öğrenciler ekranında öğrenci satırına SAĞ TIKLAYIP "🏢 İşletme Değiştir / Tarihçe" seçin.</text>
+        <text x="22" y="150" font-family="Segoe UI" font-size="11" fill="#64748b">Geçmiş aylara dönüp baktığınızda eski öğretmen ve eski işletme kayıtları eksiksiz görünmeye devam eder.</text>
+      </svg>
+      <div class="diagram-caption">Şekil 3: İşletme Değişikliği Sırasında Tarihçe ve Evrak Takip İşleyişi</div>
+    </div>
+  </section>
+
+  <!-- 7. AKILLI DAĞITIM & GÖREV FORMU -->
+  <section id="dagitim">
+    <h2>7. Akıllı Koordinatörlük Dağıtımı ve Görev Formu</h2>
+    <ul>
+      <li><strong>🔄 Akıllı Dağıtım:</strong> İşletmeleri bölge yakınlığına, alan uyumuna, gün çakışmasına ve öğretmenlerin haftalık saat kotasına göre otomatik olarak öğretmenlere paylaştırır.</li>
+      <li><strong>🖨️ Görev Formu:</strong> Öğretmenlere dönem başında tebliğ edilecek resmî <strong>Koordinatörlük Görev Bildirim Formu</strong>nu toplu veya tekil olarak yazdırır.</li>
+    </ul>
+  </section>
+
+  <!-- 8. SGK İŞLEMLERİ -->
+  <section id="sgk">
+    <h2>8. SGK İşlemleri, XML Üretimi ve İSG Takibi</h2>
+    <p><strong>🛡️ Sigorta İşlemleri</strong> kategorisi tüm SGK mevzuatı kontrollerini otomatik uygular:</p>
+    <ul>
+      <li><strong>📅 Toplu İşe Giriş / Çıkış Tarihi Ekleme:</strong> Seçilen öğrencilere toplu SGK giriş veya çıkış tarihi atanır. <em>(Pazartesi günleri aynı gün, diğer günler en erken ertesi iş günü kuralı için uyarı ve çift onay mevcuttur.)</em></li>
+      <li><strong>📄 XML İşe Giriş / Çıkış:</strong> SGK sistemine doğrudan yüklenebilen XML dosyalarını üretir. İşten çıkış tarihi girilmiş öğrencilere yanlışlıkla işe giriş XML'i üretilmesini engeller.</li>
+      <li><strong>📄 XML e-Bildirge:</strong> Ayın 1–8'i arasında sol menüde kırmızı uyarı rengiyle hatırlatma yapar. Seçilen ay için SGK aylık prim ve hizmet belgesi XML'ini (PEK tutarları dahil) oluşturur.</li>
+      <li><strong>⚠️ Sürekli Devamsızlar &amp; 🦺 İSG İşlemleri:</strong> Uzun süreli devamsız öğrencileri takip eder; İSG sertifikası eksik olan öğrencileri raporlar ve İSG sertifikası yazdırır.</li>
+    </ul>
+    <div class="callout tip">
+      <strong>SGK Prim Kodu Otomasyonu:</strong> MESEM öğrencileri yaş (20+) ve aile sağlık güvencesine göre otomatik <code>7</code> veya <code>42</code>; Örgün Eğitim öğrencileri ise aile sağlık güvencesine göre otomatik <code>49</code> veya <code>50</code> prim kodunu alır.
+    </div>
+  </section>
+
+  <!-- 9. DEVAMSIZLIK, BORDRO & EVRAK TAKİP -->
+  <section id="takip">
+    <h2>9. Aylık Devamsızlık, Katkı Payı Bordrosu ve Evrak Takip</h2>
+    <ul>
+      <li><strong>📋 Aylık Devamsızlık:</strong> Öğrencilerin ay içindeki staj günlerine göre Devam (<code>D</code>), Özürlü (<code>ÖZ</code>), Özürsüz (<code>ÖS</code>), Raporlu (<code>R</code>) ve İzinli (<code>İZ</code>) durumlarını işleyebilirsiniz.</li>
+      <li><strong>💵 Aylık Ücret (Bordro):</strong> Devamsızlık verilerine ve sınıf düzeyine (Örgün %30, MESEM 9-11 %30, MESEM 12 1/2) göre ödenecek ücretleri, işletme maliyetini ve <strong>2/3 Devlet Katkısı</strong> bordrosunu Excel ve yazdırma formatında üretir.</li>
+      <li><strong>📑 Evrak Takip:</strong> Her öğretmenin işletmeler bazında haftalık rehberlik formlarını, geçiş günlerini, aylık rapor ve devam çizelgesini tek ekranda tikleyerek takip etmenizi sağlar.
+        <ul>
+          <li>Ara tatil ve resmî tatil muafiyetleri ile ay içi işletme nakil haftaları otomatik <strong><code>—</code> (Muaf)</strong> gösterilir ve öğretmene haksız "Eksik Evrak" çıkarmaz.</li>
+        </ul>
+      </li>
+    </ul>
+  </section>
+
+  <!-- 10. KOORDİNATÖR EVRAKLARI -->
+  <section id="evraklar">
+    <h2>10. Koordinatör Evrakları (Ek-1, Günlük Form, Çizelge)</h2>
+    <p><strong>📁 Koordinatör Evrakları</strong> menüsünden tek tıkla yazdırılabilen resmî formlar:</p>
+    <ol>
+      <li><strong>Aylık Rehberlik Formu (Ek-1):</strong> Her işletme ve ay için ziyaret tarihleri otomatik hesaplanarak basılır (sayfa başına 1 veya 2 işletme seçeneğiyle).</li>
+      <li><strong>Günlük Rehberlik Formu:</strong> Ay içindeki her ziyaret günü için ayrı form oluşturur.</li>
+      <li><strong>Aylık Devamsızlık Çizelgesi:</strong> Öğrencilerin işletmedeki aylık devam durumunu imza alanlarıyla birlikte yazdırır.</li>
+    </ol>
+    <div class="callout info">
+      <strong>Tatil Koruması:</strong> Resmî tatil veya bayrama denk gelen günler ziyaret tarihlerinden otomatik çıkarılır. Ara tatillerde Örgün Eğitim evrakları durdurulurken, <strong>MESEM koordinatörlük evrakları basılmaya devam eder.</strong>
+    </div>
+  </section>
+
+  <!-- 11. YEDEKLEME & YETKİ -->
+  <section id="yedekleme">
+    <h2>11. Veritabanı Yedekleme, Yıl Devri ve Kullanıcı Yetkileri</h2>
+    <ul>
+      <li><strong>💾 Veritabanı Yedekleme (Genel Ayarlar):</strong> İstediğiniz zaman tek tıkla <code>.db</code> yedeği alabilir veya eski bir yedeğe dönebilirsiniz. Program olası dosya bozulmalarında otomatik kurtarma özelliğine sahiptir.</li>
+      <li><strong>📅 Yeni Eğitim-Öğretim Yılına Devir (Üst Bar):</strong> Yıl sonunda üst menüdeki yıl seçicisinden yeni eğitim yılına geçiş sihirbazını çalıştırarak sınıfları otomatik bir üst sınıfa atlatabilir (12. sınıfları arşive alıp 9–11'leri yükseltir) ve temiz yeni dönem başlatabilirsiniz.</li>
+      <li><strong>👥 Kullanıcı Yönetimi:</strong> Koordinatör öğretmenlere özel kullanıcı hesabı açabilir, öğretmenlerin yalnızca kendi evrak ve devamsızlık ekranlarını görmesini sağlayabilirsiniz.</li>
+    </ul>
+  </section>
+
+  <!-- 12. SSS -->
+  <section id="sss">
+    <h2>12. Sık Sorulan Sorular (SSS)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:36%;">Soru</th>
+          <th>Çözüm / Açıklama</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Sınıf yazdırırken veli telefonu sığmıyor mu?</strong></td>
+          <td>Sınıf Listesi Yazdırma ekranında veli adı ve telefonunu işaretlediğinizde satır yüksekliği otomatik genişler ve 2 satır halinde tam okunaklı basılır.</td>
+        </tr>
+        <tr>
+          <td><strong>Kurum Kodu nereden girilir?</strong></td>
+          <td><strong>Sistem Ayarları → Genel Okul Ayarları</strong> ekranından <em>Kurum Kodu</em> alanını doldurup kaydedin; tüm resmi formlara otomatik yansır.</td>
+        </tr>
+        <tr>
+          <td><strong>XML İşe Giriş listesinde eski çıkan öğrenciler görünüyor mu?</strong></td>
+          <td>Güvenlik filtresi sayesinde SGK İşten Çıkış tarihi girilmiş öğrenciler İşe Giriş XML listesine otomatik olarak dahil edilmez.</td>
+        </tr>
+        <tr>
+          <td><strong>Verilerimiz nerede saklanıyor?</strong></td>
+          <td>Tüm veriler yerel bilgisayarınızdaki <code>Data\meb_koordinatorluk.db</code> SQLite veritabanında tutulur; hiçbir öğrenci/işletme veriniz dış sunucuya gönderilmez.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+  function filterSections() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const sections = document.querySelectorAll('main section');
+    sections.forEach(sec => {
+      const text = sec.innerText.toLowerCase();
+      sec.style.display = (!q || text.includes(q)) ? 'block' : 'none';
+    });
+  }
+
+  // Aktif menü vurgulama
+  const links = document.querySelectorAll('#toc a');
+  window.addEventListener('scroll', () => {
+    let current = '';
+    document.querySelectorAll('main section').forEach(sec => {
+      if (sec.style.display !== 'none' && window.scrollY >= sec.offsetTop - 120) {
+        current = sec.getAttribute('id');
+      }
+    });
+    links.forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  });
+</script>
+</body>
+</html>

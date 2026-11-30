@@ -269,4 +269,67 @@ public class PlacementAndAssignmentTests : IDisposable
         // Havuz dışındaki 9. sınıf örgün öğrencisine dokunulmadı
         Assert.Null(org9Student.TeacherId);
     }
+
+    [Fact]
+    public async Task StudentPlacementRepository_TransferHistory_ShouldPreserveOldTeacherAndReason()
+    {
+        var studentRepo = new StudentRepository(_factory);
+        int stId = await studentRepo.AddAsync(new Student
+        {
+            StudentNumber = "9001",
+            FirstName = "Ali",
+            LastName = "Yılmaz",
+            DepartmentId = 1,
+            Grade = "12",
+            Classroom = "12-A",
+            IsActive = true
+        });
+        using (var conn = _factory.CreateConnection())
+        {
+            conn.Execute("INSERT INTO Enterprises (Id, Name, DistanceType, IsActive) VALUES (2, 'Yeni İşletme A.Ş.', 1, 1);");
+        }
+
+        var placementRepo = new StudentPlacementRepository(_factory);
+
+        int oldId = await placementRepo.AddAsync(new StudentPlacement
+        {
+            AcademicYearId = 0,
+            StudentId = stId,
+            EnterpriseId = 1,
+            TeacherId = 1,
+            TeacherName = "Eski Öğretmen",
+            StartDate = new DateTime(2026, 9, 14),
+            EndDate = new DateTime(2026, 11, 14),
+            DutyDays = "Salı",
+            SeparationReason = "İşletme Değişikliği",
+            Status = PlacementStatus.Tamamlandi
+        });
+
+        int newId = await placementRepo.AddAsync(new StudentPlacement
+        {
+            AcademicYearId = 0,
+            StudentId = stId,
+            EnterpriseId = 2,
+            TeacherId = 2,
+            TeacherName = "Yeni Öğretmen",
+            StartDate = new DateTime(2026, 11, 15),
+            EndDate = new DateTime(2027, 6, 30),
+            DutyDays = "Çarşamba",
+            Status = PlacementStatus.Aktif
+        });
+
+        var history = (await placementRepo.GetByStudentIdAsync(stId)).ToList();
+        Assert.Equal(2, history.Count);
+
+        var oldRec = history.First(h => h.Id == oldId);
+        Assert.Equal(1, oldRec.TeacherId);
+        Assert.Equal("Eski Öğretmen", oldRec.TeacherName);
+        Assert.Equal("İşletme Değişikliği", oldRec.SeparationReason);
+        Assert.Equal(PlacementStatus.Tamamlandi, oldRec.Status);
+
+        var newRec = history.First(h => h.Id == newId);
+        Assert.Equal(2, newRec.TeacherId);
+        Assert.Equal("Yeni Öğretmen", newRec.TeacherName);
+        Assert.Equal(PlacementStatus.Aktif, newRec.Status);
+    }
 }
