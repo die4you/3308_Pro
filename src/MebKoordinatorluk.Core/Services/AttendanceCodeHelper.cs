@@ -61,8 +61,13 @@ public static class AttendanceCodeHelper
     /// Devamsızlık gün sayısı (1.0, 0.5 veya 0.0).
     /// N (Nöbetçi) ve F (Faaliyet) günleri görevli sayıldığından 0.0 gün döner, kesinti yapılmaz.
     /// </summary>
-    public static double GetAbsenceDays(string? code)
+    public static double GetAbsenceDays(string? code) => GetAbsenceDays(code, null);
+
+    public static double GetAbsenceDays(string? code, decimal? customDayCount)
     {
+        if (customDayCount.HasValue)
+            return (double)customDayCount.Value;
+
         var info = GetInfo(code);
         if (info != null)
             return info.AbsenceDays;
@@ -76,11 +81,16 @@ public static class AttendanceCodeHelper
     /// <summary>
     /// SGK e-Bildirge ve İşten Çıkış XML eksik gün hesabı için devamsızlık gün sayısı.
     /// Günün bölünmezliği ilkesi ve iş kazası sigortası güvencesi gereği,
-    /// yarım günlük devamsızlıklar (ÖY, SY, Y) SGK prim gününü kesintiye uğratmaz (0.0 döner).
+    /// yarım günlük devamsızlıklar (ÖY, SY, Y veya DayCount = 0.5 olan İ/S/SV) SGK prim gününü kesintiye uğratmaz (0.0 döner).
     /// Yalnızca tam günlük devamsızlıklar (1.0) SGK eksik gün hesabına dahil edilir.
     /// </summary>
-    public static double GetSgkAbsenceDays(string? code)
+    public static double GetSgkAbsenceDays(string? code) => GetSgkAbsenceDays(code, null);
+
+    public static double GetSgkAbsenceDays(string? code, decimal? customDayCount)
     {
+        if (customDayCount.HasValue)
+            return customDayCount.Value >= 1.0m ? (double)customDayCount.Value : 0.0;
+
         var info = GetInfo(code);
         if (info != null)
         {

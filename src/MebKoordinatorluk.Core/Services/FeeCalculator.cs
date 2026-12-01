@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MebKoordinatorluk.Core.Entities;
+using MebKoordinatorluk.Core.Enums;
 
 namespace MebKoordinatorluk.Core.Services;
 
@@ -351,7 +352,8 @@ public static class FeeCalculator
         List<Enterprise> enterprises,
         List<AttendanceEntry> attendanceEntries,
         AppSettings? settings = null,
-        List<SchoolClass>? classes = null)
+        List<SchoolClass>? classes = null,
+        List<StudentPlacement>? placements = null)
     {
         var summary = new MonthlyFeeSummary
         {
@@ -364,6 +366,11 @@ public static class FeeCalculator
             .Where(a => a.Year == year && a.Month == month)
             .GroupBy(a => a.StudentId)
             .ToDictionary(g => g.Key, g => g.ToList());
+
+        var studentPlacementMap = placements?
+            .Where(p => p.Status != PlacementStatus.Feshedildi)
+            .GroupBy(p => p.StudentId)
+            .ToDictionary(g => g.Key, g => g.OrderBy(p => p.StartDate).ToList());
 
         int daysInMonth = DateTime.DaysInMonth(year, month);
         var monthStart = new DateTime(year, month, 1);
@@ -396,20 +403,22 @@ public static class FeeCalculator
             var dailyWage = fullMonthlyWage / 30m;
 
             var dayEntryMap = new Dictionary<int, string>();
+            var dayCountMap = new Dictionary<int, decimal?>();
             if (studentAttendanceMap.TryGetValue(student.Id, out var entries))
             {
                 foreach (var entry in entries)
                 {
                     dayEntryMap[entry.DayOfMonth] = entry.Code ?? string.Empty;
+                    dayCountMap[entry.DayOfMonth] = entry.DayCount;
                 }
             }
 
-            Enterprise? ent = null;
-            string entName = "Atanmadı";
-            if (student.EnterpriseId.HasValue && enterpriseMap.TryGetValue(student.EnterpriseId.Value, out var foundEnt))
+            Enterprise? defaultEnt = null;
+            string defaultEntName = "Atanmadı";
+            if (student.EnterpriseId.HasValue && enterpriseMap.TryGetValue(student.EnterpriseId.Value, out var foundDefaultEnt))
             {
-                ent = foundEnt;
-                entName = foundEnt.Name;
+                defaultEnt = foundDefaultEnt;
+                defaultEntName = foundDefaultEnt.Name;
             }
 
             // Öğrencinin aktif staj dönemi (İşe giriş, işten çıkış ve okul takvimi entegrasyonu):
@@ -421,7 +430,7 @@ public static class FeeCalculator
                 var rowNotStarted = new FeeCalculationRow
                 {
                     Student = student,
-                    EnterpriseName = entName,
+                    EnterpriseName = defaultEntName,
                     EducationType = eduType,
                     Category = rateText,
                     RateText = rateText,
@@ -446,7 +455,7 @@ public static class FeeCalculator
                 var rowExited = new FeeCalculationRow
                 {
                     Student = student,
-                    EnterpriseName = entName,
+                    EnterpriseName = defaultEntName,
                     EducationType = eduType,
                     Category = rateText,
                     RateText = rateText,
@@ -466,171 +475,283 @@ public static class FeeCalculator
                 continue;
             }
 
-            int activeStartDay = effectiveStart > monthStart ? effectiveStart.Day : 1;
-            int activeEndDay = effectiveEnd < monthEnd ? effectiveEnd.Day : daysInMonth;
+            int baseStartDay = effectiveStart > monthStart ? effectiveStart.Day : 1;
+            int baseEndDay = effectiveEnd < monthEnd ? effectiveEnd.Day : daysInMonth;
 
-            int activeDaysCount;
-            decimal fullWage;
-            bool isPartialMonth = false;
+            // Ay içinde birden fazla işletme yerleştirmesi varsa her işletme dönemi için ayrı satır oluştur
+            var segments = ResolvePlacementSegments(
+                student, effectiveStart, effectiveEnd, baseStartDay, baseEndDay,
+                studentPlacementMap, enterpriseMap);
 
-            if (activeStartDay == 1 && activeEndDay == daysInMonth)
+            int remainingDaysBudget = 30;
+            bool isMultiEnterpriseMonth = segments.Count > 1;
+
+            foreach (var (segEnterprise, segEntName, activeStartDay, activeEndDay) in segments)
             {
-                // Tam ay (30 gün) esası
-                activeDaysCount = 30;
-                fullWage = fullMonthlyWage;
+                var row = BuildPeriodFeeRow(
+                    student, segEnterprise, segEntName, eduType, isMesemStudent, rateText, isHalf,
+                    minimumWage, fullMonthlyWage, dailyWage,
+                    year, month, daysInMonth, activeStartDay, activeEndDay,
+                    isMultiEnterpriseMonth, ref remainingDaysBudget,
+                    dayEntryMap, dayCountMap, settings, classes, cls);
+
+                summary.Rows.Add(row);
+                summary.TotalGross += row.FullWage;
+                summary.TotalDeduction += row.KesintiTutari;
+                summary.TotalNet += row.OdenecekTutar;
+                summary.TotalDevletKatkisi += row.DevletKatkisi;
+                summary.TotalIsletmeMaliyeti += row.IsletmeMaliyeti;
+
+                if (isHalf) summary.Kat2Count++;
+                else summary.Kat1Count++;
             }
-            else
-            {
-                // Kıst dönem hesabı (Takvim gün sayısı)
-                int calendarDays = activeEndDay - activeStartDay + 1;
-                activeDaysCount = Math.Max(0, Math.Min(30, calendarDays));
-                fullWage = Math.Round(activeDaysCount * dailyWage, 2);
-                isPartialMonth = true;
-            }
-
-            decimal devamsizGun = 0;
-            decimal bosGun = 0;
-
-            // Sadece aktif staj dönemi içerisindeki günlerde devamsızlık aranır
-            for (int d = activeStartDay; d <= activeEndDay; d++)
-            {
-                var date = new DateTime(year, month, d);
-                // Hafta sonları (Cumartesi ve Pazar) öğrencinin resmi tatilidir, devamsızlık kesintisi yapılamaz
-                if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-                    continue;
-
-                string code;
-                if (dayEntryMap.TryGetValue(d, out var savedCode))
-                {
-                    code = savedCode.Trim().ToUpperInvariant();
-                }
-                else
-                {
-                    code = GetDefaultDayCode(student, year, month, d, settings, classes);
-                }
-
-                if (string.IsNullOrWhiteSpace(code))
-                {
-                    bosGun += 1.0m;
-                }
-                else
-                {
-                    decimal absenceDays = (decimal)AttendanceCodeHelper.GetAbsenceDays(code);
-                    if (absenceDays > 0)
-                    {
-                        if (absenceDays == 0.5m && cls != null && cls.IgnoreHalfDayDeduction)
-                        {
-                            // Yarım gün kesinti muafiyeti varsa kesinti yapma
-                        }
-                        else
-                        {
-                            devamsizGun += absenceDays;
-                        }
-                    }
-                }
-            }
-
-            decimal totalDeductionDays = devamsizGun + bosGun;
-            var kesinti = Math.Round(totalDeductionDays * dailyWage, 2);
-            var odenecek = Math.Max(0m, fullWage - kesinti);
-            var devamGun = Math.Max(0m, activeDaysCount - totalDeductionDays);
-
-            string note;
-            if (isPartialMonth)
-            {
-                string monthName = GetTurkishMonthName(month);
-                string rangeStr = $"{activeStartDay}-{activeEndDay} {monthName}";
-                if (student.SgkEntryDate.HasValue && student.SgkEntryDate.Value.Year == year && student.SgkEntryDate.Value.Month == month)
-                {
-                    rangeStr += $" (İşe Giriş: {student.SgkEntryDate.Value:dd.MM.yyyy})";
-                }
-                if (student.SgkExitDate.HasValue && student.SgkExitDate.Value.Year == year && student.SgkExitDate.Value.Month == month)
-                {
-                    rangeStr += $" (İşten Çıkış: {student.SgkExitDate.Value:dd.MM.yyyy})";
-                }
-
-                if (totalDeductionDays > 0)
-                {
-                    note = $"{rangeStr} dönemi ({activeDaysCount} gün) üzerinden hesaplandı. {totalDeductionDays:0.#} gün devamsızlık kesintisi yapılmıştır.";
-                }
-                else
-                {
-                    note = $"{rangeStr} dönemi ({activeDaysCount} gün) üzerinden hesaplandı. Tam devam.";
-                }
-            }
-            else if (bosGun > 0 && devamsizGun > 0)
-            {
-                note = $"{devamsizGun:0.#} gün devamsızlık ve {bosGun:0.#} gün boş gün kesintisi yapılmıştır.";
-            }
-            else if (bosGun > 0)
-            {
-                note = $"{bosGun:0.#} gün boş gün kesintisi yapılmıştır.";
-            }
-            else if (devamsizGun > 0)
-            {
-                note = $"{devamsizGun:0.#} gün devamsızlık kesintisi yapılmıştır.";
-            }
-            else
-            {
-                note = "Tam devam";
-            }
-
-            decimal devletKatkisi;
-            decimal isletmeMaliyeti;
-
-            if (ent != null && ent.OptOutStateContribution)
-            {
-                // İşletme Devlet Katkısı İstemiyorsa: Devlet katkısı 0 TL, tamamı İşletme Maliyetidir.
-                devletKatkisi = 0m;
-                isletmeMaliyeti = odenecek;
-            }
-            else if (isMesemStudent)
-            {
-                // MESEM öğrencileri: Devlet katkısı reddedilmediği sürece maaşın %100'ü devlet katkısıdır.
-                devletKatkisi = odenecek;
-                isletmeMaliyeti = 0m;
-            }
-            else
-            {
-                // Örgün Eğitim stajyerleri: Personel sayısına göre (< 20 ise 2/3, >= 20 ise 1/3) Devlet Katkısı
-                int empCount = ent?.EmployeeCount ?? 1;
-                decimal stateRatio = (empCount < 20) ? (2m / 3m) : (1m / 3m);
-                devletKatkisi = Math.Round(odenecek * stateRatio, 2);
-                isletmeMaliyeti = odenecek - devletKatkisi;
-            }
-
-            var row = new FeeCalculationRow
-            {
-                Student = student,
-                EnterpriseName = entName,
-                EducationType = eduType,
-                Category = rateText,
-                RateText = rateText,
-                MinWage = minimumWage,
-                FullWage = fullWage,
-                DailyWage = dailyWage,
-                KesintiTutari = kesinti,
-                OdenecekTutar = odenecek,
-                DevletKatkisi = devletKatkisi,
-                IsletmeMaliyeti = isletmeMaliyeti,
-                DevamGunSayisi = devamGun,
-                DevamsizGunSayisi = devamsizGun,
-                BosGunSayisi = bosGun,
-                Note = note
-            };
-
-            summary.Rows.Add(row);
-            summary.TotalGross += fullWage;
-            summary.TotalDeduction += kesinti;
-            summary.TotalNet += odenecek;
-            summary.TotalDevletKatkisi += devletKatkisi;
-            summary.TotalIsletmeMaliyeti += isletmeMaliyeti;
-
-            if (isHalf) summary.Kat2Count++;
-            else summary.Kat1Count++;
         }
 
         summary.StudentCount = summary.Rows.Count;
         return summary;
+    }
+
+    private static List<(Enterprise? Enterprise, string EnterpriseName, int StartDay, int EndDay)> ResolvePlacementSegments(
+        Student student,
+        DateTime effectiveStart,
+        DateTime effectiveEnd,
+        int baseStartDay,
+        int baseEndDay,
+        Dictionary<int, List<StudentPlacement>>? studentPlacementMap,
+        Dictionary<int, Enterprise> enterpriseMap)
+    {
+        var segments = new List<(Enterprise? Enterprise, string EnterpriseName, int StartDay, int EndDay)>();
+
+        if (studentPlacementMap != null && studentPlacementMap.TryGetValue(student.Id, out var studentPlacements))
+        {
+            int nextMinStartDay = baseStartDay;
+            foreach (var placement in studentPlacements)
+            {
+                var pStart = placement.StartDate.Date;
+                var pEnd = placement.Status == PlacementStatus.Aktif
+                    ? effectiveEnd
+                    : placement.EndDate.Date;
+
+                var segStart = pStart > effectiveStart ? pStart : effectiveStart;
+                var segEnd = pEnd < effectiveEnd ? pEnd : effectiveEnd;
+
+                if (segStart > segEnd)
+                    continue;
+
+                int startDay = Math.Max(segStart.Day, nextMinStartDay);
+                int endDay = Math.Min(segEnd.Day, baseEndDay);
+                if (startDay > endDay)
+                    continue;
+
+                Enterprise? segEnt = null;
+                string segEntName = "Atanmadı";
+                if (enterpriseMap.TryGetValue(placement.EnterpriseId, out var foundEnt))
+                {
+                    segEnt = foundEnt;
+                    segEntName = foundEnt.Name;
+                }
+
+                segments.Add((segEnt, segEntName, startDay, endDay));
+                nextMinStartDay = endDay + 1;
+            }
+        }
+
+        if (segments.Count == 0)
+        {
+            Enterprise? ent = null;
+            string entName = "Atanmadı";
+            if (student.EnterpriseId.HasValue && enterpriseMap.TryGetValue(student.EnterpriseId.Value, out var foundEnt))
+            {
+                ent = foundEnt;
+                entName = foundEnt.Name;
+            }
+
+            segments.Add((ent, entName, baseStartDay, baseEndDay));
+        }
+
+        return segments;
+    }
+
+    private static FeeCalculationRow BuildPeriodFeeRow(
+        Student student,
+        Enterprise? ent,
+        string entName,
+        string eduType,
+        bool isMesemStudent,
+        string rateText,
+        bool isHalf,
+        decimal minimumWage,
+        decimal fullMonthlyWage,
+        decimal dailyWage,
+        int year,
+        int month,
+        int daysInMonth,
+        int activeStartDay,
+        int activeEndDay,
+        bool isMultiEnterpriseMonth,
+        ref int remainingDaysBudget,
+        Dictionary<int, string> dayEntryMap,
+        Dictionary<int, decimal?> dayCountMap,
+        AppSettings? settings,
+        List<SchoolClass>? classes,
+        SchoolClass? cls)
+    {
+        int activeDaysCount;
+        decimal fullWage;
+        bool isPartialMonth = false;
+
+        if (!isMultiEnterpriseMonth && activeStartDay == 1 && activeEndDay == daysInMonth)
+        {
+            // Tam ay (30 gün) esası
+            activeDaysCount = 30;
+            fullWage = fullMonthlyWage;
+            remainingDaysBudget = 0;
+        }
+        else
+        {
+            // Kıst dönem hesabı (Takvim gün sayısı, aylık toplam 30 günü aşamaz)
+            int calendarDays = activeEndDay - activeStartDay + 1;
+            activeDaysCount = Math.Max(0, Math.Min(remainingDaysBudget, calendarDays));
+            remainingDaysBudget = Math.Max(0, remainingDaysBudget - activeDaysCount);
+            fullWage = Math.Round(activeDaysCount * dailyWage, 2);
+            isPartialMonth = true;
+        }
+
+        decimal devamsizGun = 0;
+        decimal bosGun = 0;
+
+        // Sadece bu dönem aralığındaki günlerde devamsızlık aranır
+        for (int d = activeStartDay; d <= activeEndDay; d++)
+        {
+            var date = new DateTime(year, month, d);
+            // Hafta sonları (Cumartesi ve Pazar) öğrencinin resmi tatilidir, devamsızlık kesintisi yapılamaz
+            if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+                continue;
+
+            string code;
+            decimal? customDayCount = null;
+            if (dayEntryMap.TryGetValue(d, out var savedCode))
+            {
+                code = savedCode.Trim().ToUpperInvariant();
+                dayCountMap.TryGetValue(d, out customDayCount);
+            }
+            else
+            {
+                code = GetDefaultDayCode(student, year, month, d, settings, classes);
+            }
+
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                bosGun += 1.0m;
+            }
+            else
+            {
+                decimal absenceDays = (decimal)AttendanceCodeHelper.GetAbsenceDays(code, customDayCount);
+                if (absenceDays > 0)
+                {
+                    if (absenceDays == 0.5m && cls != null && cls.IgnoreHalfDayDeduction)
+                    {
+                        // Yarım gün kesinti muafiyeti varsa kesinti yapma
+                    }
+                    else
+                    {
+                        devamsizGun += absenceDays;
+                    }
+                }
+            }
+        }
+
+        decimal totalDeductionDays = devamsizGun + bosGun;
+        var kesinti = Math.Round(totalDeductionDays * dailyWage, 2);
+        var odenecek = Math.Max(0m, fullWage - kesinti);
+        var devamGun = Math.Max(0m, activeDaysCount - totalDeductionDays);
+
+        string note;
+        if (isPartialMonth)
+        {
+            string monthName = GetTurkishMonthName(month);
+            string rangeStr = $"{activeStartDay}-{activeEndDay} {monthName}";
+            if (isMultiEnterpriseMonth)
+            {
+                rangeStr += " (İşletme Değişikliği)";
+            }
+            if (student.SgkEntryDate.HasValue && student.SgkEntryDate.Value.Year == year && student.SgkEntryDate.Value.Month == month && activeStartDay == student.SgkEntryDate.Value.Day)
+            {
+                rangeStr += $" (İşe Giriş: {student.SgkEntryDate.Value:dd.MM.yyyy})";
+            }
+            if (student.SgkExitDate.HasValue && student.SgkExitDate.Value.Year == year && student.SgkExitDate.Value.Month == month && activeEndDay == student.SgkExitDate.Value.Day)
+            {
+                rangeStr += $" (İşten Çıkış: {student.SgkExitDate.Value:dd.MM.yyyy})";
+            }
+
+            if (totalDeductionDays > 0)
+            {
+                note = $"{rangeStr} dönemi ({activeDaysCount} gün) üzerinden hesaplandı. {totalDeductionDays:0.#} gün devamsızlık kesintisi yapılmıştır.";
+            }
+            else
+            {
+                note = $"{rangeStr} dönemi ({activeDaysCount} gün) üzerinden hesaplandı. Tam devam.";
+            }
+        }
+        else if (bosGun > 0 && devamsizGun > 0)
+        {
+            note = $"{devamsizGun:0.#} gün devamsızlık ve {bosGun:0.#} gün boş gün kesintisi yapılmıştır.";
+        }
+        else if (bosGun > 0)
+        {
+            note = $"{bosGun:0.#} gün boş gün kesintisi yapılmıştır.";
+        }
+        else if (devamsizGun > 0)
+        {
+            note = $"{devamsizGun:0.#} gün devamsızlık kesintisi yapılmıştır.";
+        }
+        else
+        {
+            note = "Tam devam";
+        }
+
+        decimal devletKatkisi;
+        decimal isletmeMaliyeti;
+
+        if (ent != null && ent.OptOutStateContribution)
+        {
+            // İşletme Devlet Katkısı İstemiyorsa: Devlet katkısı 0 TL, tamamı İşletme Maliyetidir.
+            devletKatkisi = 0m;
+            isletmeMaliyeti = odenecek;
+        }
+        else if (isMesemStudent)
+        {
+            // MESEM öğrencileri: Devlet katkısı reddedilmediği sürece maaşın %100'ü devlet katkısıdır.
+            devletKatkisi = odenecek;
+            isletmeMaliyeti = 0m;
+        }
+        else
+        {
+            // Örgün Eğitim stajyerleri: Personel sayısına göre (< 20 ise 2/3, >= 20 ise 1/3) Devlet Katkısı
+            int empCount = ent?.EmployeeCount ?? 1;
+            decimal stateRatio = (empCount < 20) ? (2m / 3m) : (1m / 3m);
+            devletKatkisi = Math.Round(odenecek * stateRatio, 2);
+            isletmeMaliyeti = odenecek - devletKatkisi;
+        }
+
+        return new FeeCalculationRow
+        {
+            Student = student,
+            EnterpriseName = entName,
+            EducationType = eduType,
+            Category = rateText,
+            RateText = rateText,
+            MinWage = minimumWage,
+            FullWage = fullWage,
+            DailyWage = dailyWage,
+            KesintiTutari = kesinti,
+            OdenecekTutar = odenecek,
+            DevletKatkisi = devletKatkisi,
+            IsletmeMaliyeti = isletmeMaliyeti,
+            DevamGunSayisi = devamGun,
+            DevamsizGunSayisi = devamsizGun,
+            BosGunSayisi = bosGun,
+            Note = note
+        };
     }
 }

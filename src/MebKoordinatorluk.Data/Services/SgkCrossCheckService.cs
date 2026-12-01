@@ -214,7 +214,7 @@ public class SgkCrossCheckService : ISgkCrossCheckService
                 bool hasHealthReport = false;
                 foreach (var a in activeAtt)
                 {
-                    absentCount += AttendanceCodeHelper.GetSgkAbsenceDays(a.Code);
+                    absentCount += AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount);
                     if (AttendanceCodeHelper.IsHealthReport(a.Code))
                     {
                         hasHealthReport = true;
@@ -231,7 +231,7 @@ public class SgkCrossCheckService : ISgkCrossCheckService
                     absentDays);
 
                 var absentCodes = activeAtt
-                    .Where(a => AttendanceCodeHelper.GetSgkAbsenceDays(a.Code) > 0)
+                    .Where(a => AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount) > 0)
                     .Select(a => a.Code);
                 string missingReasonCode = missingDays > 0
                     ? AttendanceCodeHelper.DetermineSgkMissingReasonCode(absentCodes)

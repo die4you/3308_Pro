@@ -39,6 +39,7 @@ public class SettingsView : UserControl
     private TextBox _txtGrossMinimumWage = null!;
     private Common.SmartDatePicker _dtpOrgunStart = null!;
     private Common.SmartDatePicker _dtpOrgunEnd = null!;
+    private CheckBox _chkAutoCheckUpdates = null!;
 
     // Yıl Bazlı Asgari Ücret Kontrolleri
     private NumericUpDown _numWageYear = null!;
@@ -395,6 +396,17 @@ public class SettingsView : UserControl
         _txtMinimumWage = new TextBox { Visible = false };
         _txtGrossMinimumWage = new TextBox { Visible = false };
 
+        _chkAutoCheckUpdates = new CheckBox
+        {
+            Text = "🔄 Program açılışında güncellemeleri otomatik kontrol et",
+            Location = new Point(20, iy + 8),
+            AutoSize = true,
+            Checked = true,
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            ForeColor = UITheme.TextPrimary,
+            Cursor = Cursors.Hand
+        };
+
         var btnSaveInst = new Button
         {
             Text = "💾 Kurum Ayarlarını Kaydet",
@@ -424,6 +436,7 @@ public class SettingsView : UserControl
             lblHours, lblOrgunStart, lblOrgunEnd, _numMaxHours, _dtpOrgunStart, _dtpOrgunEnd,
             grpWages,
             _txtMinimumWage, _txtGrossMinimumWage,
+            _chkAutoCheckUpdates,
             btnSaveInst
         ]);
         _pnlSettingsContainer.Controls.Add(pnlInst);
@@ -639,6 +652,7 @@ public class SettingsView : UserControl
 
         if (DateTime.TryParse(_settings.OrgunStartDate, out var sDate)) _dtpOrgunStart.Value = sDate;
         if (DateTime.TryParse(_settings.OrgunEndDate, out var eDate)) _dtpOrgunEnd.Value = eDate;
+        _chkAutoCheckUpdates.Checked = _settings.AutoCheckUpdates;
 
         await LoadYearlyWagesAsync();
     }
@@ -672,6 +686,7 @@ public class SettingsView : UserControl
 
         _settings.OrgunStartDate = _dtpOrgunStart.Value.ToString("yyyy-MM-dd");
         _settings.OrgunEndDate = _dtpOrgunEnd.Value.ToString("yyyy-MM-dd");
+        _settings.AutoCheckUpdates = _chkAutoCheckUpdates.Checked;
 
         await _settingRepo.SaveAppSettingsAsync(_settings);
         MessageBox.Show("Kurum ve dönem ayarları başarıyla kaydedildi.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);

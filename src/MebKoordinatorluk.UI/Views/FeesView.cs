@@ -21,11 +21,13 @@ public class FeesView : UserControl
     private readonly IEnterpriseRepository _enterpriseRepo;
     private readonly ISettingRepository _settingRepo;
     private readonly IFeeReceiptRepository _receiptRepo;
+    private readonly IStudentPlacementRepository? _placementRepo;
 
     private List<Student> _allStudents = [];
     private List<Enterprise> _allEnterprises = [];
     private List<SchoolClass> _allClasses = [];
     private List<AttendanceEntry> _attendanceEntries = [];
+    private List<StudentPlacement> _allPlacements = [];
     private Dictionary<int, FeeReceipt> _periodReceipts = new();
     private AppSettings _settings = new();
     private DateTime _selectedMonth = DateTime.Today;
@@ -57,7 +59,8 @@ public class FeesView : UserControl
         ISchoolClassRepository classRepo,
         IEnterpriseRepository enterpriseRepo,
         ISettingRepository settingRepo,
-        IFeeReceiptRepository receiptRepo)
+        IFeeReceiptRepository receiptRepo,
+        IStudentPlacementRepository? placementRepo = null)
     {
         _studentRepo = studentRepo;
         _attendanceRepo = attendanceRepo;
@@ -65,6 +68,7 @@ public class FeesView : UserControl
         _enterpriseRepo = enterpriseRepo;
         _settingRepo = settingRepo;
         _receiptRepo = receiptRepo;
+        _placementRepo = placementRepo;
 
         InitializeComponent();
         LoadDataAsync();
@@ -545,6 +549,7 @@ public class FeesView : UserControl
             .ToList();
         _allEnterprises = (await _enterpriseRepo.GetAllAsync()).ToList();
         _allClasses = (await _classRepo.GetAllAsync()).OrderBy(c => c.Name).ToList();
+        _allPlacements = _placementRepo != null ? (await _placementRepo.GetAllAsync()).ToList() : [];
 
         _cmbFilterClass.Items.Clear();
         _cmbFilterClass.Items.Add("Tüm Sınıflar");
@@ -679,7 +684,8 @@ public class FeesView : UserControl
             _allEnterprises,
             _attendanceEntries,
             _settings,
-            _allClasses);
+            _allClasses,
+            _allPlacements);
 
         _grid.Rows.Clear();
         int idx = 1;

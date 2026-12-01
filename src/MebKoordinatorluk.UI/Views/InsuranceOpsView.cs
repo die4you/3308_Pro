@@ -3164,7 +3164,7 @@ public class InsuranceOpsView : UserControl
                                 double absentCount = 0;
                                 foreach (var a in activeAtt)
                                 {
-                                    absentCount += MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code);
+                                    absentCount += MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount);
                                 }
                                 int absentDays = (int)Math.Round(absentCount);
 
@@ -3203,7 +3203,7 @@ public class InsuranceOpsView : UserControl
                                 if (missingDays > 0)
                                 {
                                     var absentCodes = activeAtt
-                                        .Where(a => MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code) > 0)
+                                        .Where(a => MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount) > 0)
                                         .Select(a => a.Code);
                                     string missingReasonCode = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.DetermineSgkMissingReasonCode(absentCodes);
                                     attrs.Add(new XAttribute("EKSIKGUNNEDENI", missingReasonCode));
@@ -4000,7 +4000,7 @@ public class InsuranceOpsView : UserControl
         double absentCount = 0;
         foreach (var a in activeAtt)
         {
-            absentCount += MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code);
+            absentCount += MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount);
         }
         int absentDays = (int)Math.Round(absentCount);
 
@@ -4034,7 +4034,7 @@ public class InsuranceOpsView : UserControl
         else
         {
             var absentCodes = activeAtt
-                .Where(a => MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code) > 0)
+                .Where(a => MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetSgkAbsenceDays(a.Code, a.DayCount) > 0)
                 .Select(a => a.Code);
             eksikGunNedeni = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.DetermineSgkMissingReasonCode(absentCodes);
             eksikGunSayisi = missingDays.ToString();

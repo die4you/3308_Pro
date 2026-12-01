@@ -200,7 +200,8 @@ public class DatabaseInitializer
                 Month INTEGER NOT NULL,
                 StudentId INTEGER NOT NULL,
                 DayOfMonth INTEGER NOT NULL,
-                Code TEXT NOT NULL DEFAULT 'X'
+                Code TEXT NOT NULL DEFAULT 'X',
+                DayCount REAL
             );
 
             -- Koordinatörlük Evrak Teslim ve Takip Kayıtları
@@ -440,6 +441,7 @@ public class DatabaseInitializer
         AddColumnIfNotExists(connection, "StudentPlacements", "TeacherName", "TEXT");
         AddColumnIfNotExists(connection, "StudentPlacements", "DutyDays", "TEXT");
         AddColumnIfNotExists(connection, "StudentPlacements", "SeparationReason", "TEXT");
+        AddColumnIfNotExists(connection, "AttendanceEntries", "DayCount", "REAL");
 
         try
         {

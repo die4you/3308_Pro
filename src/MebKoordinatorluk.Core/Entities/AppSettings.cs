@@ -16,6 +16,7 @@ public class AppSettings
     public string PrincipalName { get; set; } = "Mustafa KEMAL";
     public string VicePrincipalName { get; set; } = "Hasan YILDIRIM";
     public bool IncludeSaturday { get; set; } = false;
+    public bool AutoCheckUpdates { get; set; } = true;
     public int MaxHoursPerTeacher { get; set; } = 16;
     public double HoursPerStudent { get; set; } = 0.5;
     public double HoursPerEnterprise { get; set; } = 2.0;

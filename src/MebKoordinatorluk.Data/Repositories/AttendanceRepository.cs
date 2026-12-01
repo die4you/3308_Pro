@@ -32,8 +32,8 @@ public class AttendanceRepository : IAttendanceRepository
             DELETE FROM AttendanceEntries 
             WHERE Year = @Year AND Month = @Month AND StudentId = @StudentId AND DayOfMonth = @DayOfMonth;
 
-            INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code)
-            VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code);";
+            INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code, DayCount)
+            VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code, @DayCount);";
         await connection.ExecuteAsync(safeSql, entry);
     }
 
@@ -45,8 +45,8 @@ public class AttendanceRepository : IAttendanceRepository
             DELETE FROM AttendanceEntries 
             WHERE Year = @Year AND Month = @Month AND StudentId = @StudentId AND DayOfMonth = @DayOfMonth;
 
-            INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code)
-            VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code);";
+            INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code, DayCount)
+            VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code, @DayCount);";
         await connection.ExecuteAsync(sql, entries, transaction: tx);
         tx.Commit();
     }
@@ -240,8 +240,8 @@ public class AttendanceRepository : IAttendanceRepository
                 DELETE FROM AttendanceEntries 
                 WHERE Year = @Year AND Month = @Month AND StudentId = @StudentId AND DayOfMonth = @DayOfMonth;
 
-                INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code)
-                VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code);";
+                INSERT INTO AttendanceEntries (Year, Month, StudentId, DayOfMonth, Code, DayCount)
+                VALUES (@Year, @Month, @StudentId, @DayOfMonth, @Code, @DayCount);";
 
             await connection.ExecuteAsync(upsertSql, entriesToUpsert, transaction: tx);
         }

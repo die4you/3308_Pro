@@ -33,14 +33,25 @@ public class AttendancePrintClassGroup
     public List<AttendancePrintStudentRow> Students { get; set; } = new();
 }
 
+public class AttendancePrintSignatureOptions
+{
+    public bool IncludeCoordinatorTeacher { get; set; } = true;
+    public bool IncludeEnterpriseAuthorized { get; set; } = false;
+    public string? EnterpriseAuthorizedName { get; set; }
+    public bool IncludeVicePrincipal { get; set; } = true;
+    public bool IncludePrincipal { get; set; } = true;
+}
+
 public static class AttendancePrintHelper
 {
     public static PrintDocument CreatePrintDocument(
         DataGridView grid,
         DateTime selectedMonth,
-        AppSettings? settings)
+        AppSettings? settings,
+        AttendancePrintSignatureOptions? signatureOptions = null)
     {
         settings ??= new AppSettings();
+        signatureOptions ??= new AttendancePrintSignatureOptions();
 
         int daysInMonth = DateTime.DaysInMonth(selectedMonth.Year, selectedMonth.Month);
         var studentRows = new List<AttendancePrintStudentRow>();
@@ -406,9 +417,15 @@ public static class AttendancePrintHelper
             // Tablo dış çerçevesi
             g.DrawRectangle(penBorder, left, startTableY, availableWidth, curY - startTableY);
 
-            // 5. Grup Bitti: Sayfa Altı Lejantı ve 3'lü Resmi İmza Bloğu
+            // 5. Grup Bitti: Sayfa Altı Lejantı ve Seçenekli Resmi İmza Bloğu
+            var activeSlots = new List<string>();
+            if (signatureOptions.IncludeCoordinatorTeacher) activeSlots.Add("teacher");
+            if (signatureOptions.IncludeEnterpriseAuthorized) activeSlots.Add("enterprise");
+            if (signatureOptions.IncludeVicePrincipal) activeSlots.Add("vice");
+            if (signatureOptions.IncludePrincipal) activeSlots.Add("principal");
+
             // A. Lejant ve Sınıf Toplam Özeti
-            int lejantY = bounds.Bottom - 64;
+            int lejantY = activeSlots.Count > 0 ? bounds.Bottom - 64 : bounds.Bottom - 20;
             string lejantText = "Kodlar: [X] Devamlı  |  [D] Özürsüz Devamsız  |  [İ] İzinli  |  [R] Raporlu  |  [S] Sevkli  |  [N] Nöbetçi  |  [F] Faaliyet  |  [-] Tatil/Hafta Sonu";
 
             int studentCount = currentGroup.Students.Count;
@@ -419,31 +436,46 @@ public static class AttendancePrintHelper
             g.DrawString(lejantText, fontFooterText, brushGray, new RectangleF(left, lejantY, availableWidth - 360, 14), formatLeft);
             g.DrawString(summaryText, fontFooterBold, brushDark, new RectangleF(right - 360, lejantY, 360, 14), formatRight);
 
-            // Ayırıcı çizgi
-            using var penSep = new Pen(Color.FromArgb(226, 232, 240), 1);
-            g.DrawLine(penSep, left, lejantY + 14, right, lejantY + 14);
+            // B. Dinamik Resmi İmza Bloğu
+            if (activeSlots.Count > 0)
+            {
+                using var penSep = new Pen(Color.FromArgb(226, 232, 240), 1);
+                g.DrawLine(penSep, left, lejantY + 14, right, lejantY + 14);
 
-            // B. 3'lü Resmi İmza Bloğu
-            int signY = bounds.Bottom - 46;
-            int signColW = availableWidth / 3;
+                int signY = bounds.Bottom - 46;
+                int signColW = availableWidth / activeSlots.Count;
 
-            // 1. Sol Blok: Koordinatör Öğretmen(ler)
-            var rectTeacher = new RectangleF(left, signY, signColW, 46);
-            DrawTeacherSignatures(g, currentGroup.CoordinatorTeachers, rectTeacher, fontSignName, fontSignTitle, fontSignSub, brushDark, brushGray, brushMuted, formatCenter);
-
-            // 2. Orta Blok: Koordinatör Müdür Yardımcısı
-            var rectVice = new RectangleF(left + signColW, signY, signColW, 46);
-            string viceName = string.IsNullOrWhiteSpace(settings.VicePrincipalName) ? "Müdür Yardımcısı" : settings.VicePrincipalName;
-            g.DrawString(viceName, fontSignName, brushDark, new RectangleF(rectVice.X, rectVice.Y, rectVice.Width, 14), formatCenter);
-            g.DrawString("Koordinatör Müdür Yardımcısı", fontSignTitle, brushGray, new RectangleF(rectVice.X, rectVice.Y + 13, rectVice.Width, 12), formatCenter);
-            g.DrawString("İmza", fontSignSub, brushMuted, new RectangleF(rectVice.X, rectVice.Y + 26, rectVice.Width, 12), formatCenter);
-
-            // 3. Sağ Blok: Okul Müdürü
-            var rectPrin = new RectangleF(left + 2 * signColW, signY, signColW, 46);
-            string prinName = string.IsNullOrWhiteSpace(settings.PrincipalName) ? "Mustafa KEMAL" : settings.PrincipalName;
-            g.DrawString(prinName, fontSignName, brushDark, new RectangleF(rectPrin.X, rectPrin.Y, rectPrin.Width, 14), formatCenter);
-            g.DrawString("Okul Müdürü", fontSignTitle, brushGray, new RectangleF(rectPrin.X, rectPrin.Y + 13, rectPrin.Width, 12), formatCenter);
-            g.DrawString("Uygundur / Mühür - İmza", fontSignSub, brushMuted, new RectangleF(rectPrin.X, rectPrin.Y + 26, rectPrin.Width, 12), formatCenter);
+                for (int sIdx = 0; sIdx < activeSlots.Count; sIdx++)
+                {
+                    var slotRect = new RectangleF(left + sIdx * signColW, signY, signColW, 46);
+                    switch (activeSlots[sIdx])
+                    {
+                        case "teacher":
+                            DrawTeacherSignatures(g, currentGroup.CoordinatorTeachers, slotRect, fontSignName, fontSignTitle, fontSignSub, brushDark, brushGray, brushMuted, formatCenter);
+                            break;
+                        case "enterprise":
+                            string entAuthName = string.IsNullOrWhiteSpace(signatureOptions.EnterpriseAuthorizedName)
+                                ? ".................................................."
+                                : signatureOptions.EnterpriseAuthorizedName.Trim();
+                            g.DrawString(entAuthName, fontSignName, brushDark, new RectangleF(slotRect.X, slotRect.Y, slotRect.Width, 14), formatCenter);
+                            g.DrawString("İşletme Yetkilisi", fontSignTitle, brushGray, new RectangleF(slotRect.X, slotRect.Y + 13, slotRect.Width, 12), formatCenter);
+                            g.DrawString("Kaşe / İmza", fontSignSub, brushMuted, new RectangleF(slotRect.X, slotRect.Y + 26, slotRect.Width, 12), formatCenter);
+                            break;
+                        case "vice":
+                            string viceName = string.IsNullOrWhiteSpace(settings.VicePrincipalName) ? "Müdür Yardımcısı" : settings.VicePrincipalName;
+                            g.DrawString(viceName, fontSignName, brushDark, new RectangleF(slotRect.X, slotRect.Y, slotRect.Width, 14), formatCenter);
+                            g.DrawString("Koordinatör Müdür Yardımcısı", fontSignTitle, brushGray, new RectangleF(slotRect.X, slotRect.Y + 13, slotRect.Width, 12), formatCenter);
+                            g.DrawString("İmza", fontSignSub, brushMuted, new RectangleF(slotRect.X, slotRect.Y + 26, slotRect.Width, 12), formatCenter);
+                            break;
+                        case "principal":
+                            string prinName = string.IsNullOrWhiteSpace(settings.PrincipalName) ? "Mustafa KEMAL" : settings.PrincipalName;
+                            g.DrawString(prinName, fontSignName, brushDark, new RectangleF(slotRect.X, slotRect.Y, slotRect.Width, 14), formatCenter);
+                            g.DrawString("Okul Müdürü", fontSignTitle, brushGray, new RectangleF(slotRect.X, slotRect.Y + 13, slotRect.Width, 12), formatCenter);
+                            g.DrawString("Uygundur / Mühür - İmza", fontSignSub, brushMuted, new RectangleF(slotRect.X, slotRect.Y + 26, slotRect.Width, 12), formatCenter);
+                            break;
+                    }
+                }
+            }
 
             // Sonraki sınıfa geç
             groupIndex++;

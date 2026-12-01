@@ -8,7 +8,7 @@ public class UpdateCheckResult
 {
     public bool Success { get; set; }
     public bool IsUpdateAvailable { get; set; }
-    public string CurrentVersion { get; set; } = "3.2.0";
+    public string CurrentVersion { get; set; } = GitHubUpdateService.CurrentVersion;
     public string LatestVersion { get; set; } = "";
     public string ReleaseTitle { get; set; } = "";
     public string ReleaseNotes { get; set; } = "";
@@ -31,7 +31,16 @@ public class UpdateCheckResult
 
 public class GitHubUpdateService
 {
-    public const string CurrentVersion = "3.2.0";
+    public static string CurrentVersion
+    {
+        get
+        {
+            var ver = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+            if (ver != null && ver.Major > 0)
+                return $"{ver.Major}.{ver.Minor}.{Math.Max(0, ver.Build)}";
+            return "3.3.0";
+        }
+    }
     public const string RepoOwner = "die4you";
     public const string RepoName = "3308_Pro";
 

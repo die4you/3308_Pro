@@ -20,11 +20,14 @@ public class AttendanceView : UserControl
     private readonly ISchoolClassRepository _classRepo;
     private readonly IFieldRepository _fieldRepo;
     private readonly ISettingRepository? _settingRepo;
+    private readonly IEnterpriseRepository? _enterpriseRepo;
 
     private List<Student> _allStudents = [];
     private List<SchoolClass> _allClasses = [];
+    private List<Enterprise> _allEnterprises = [];
     private AppSettings? _appSettings;
     private readonly Dictionary<(int StudentId, int Day), string> _attendanceCache = new();
+    private readonly Dictionary<(int StudentId, int Day), decimal?> _attendanceDayCountCache = new();
     private DateTime _selectedMonth = DateTime.Today;
     private Button _btnPrevMonth = null!;
     private Button _btnNextMonth = null!;
@@ -59,13 +62,15 @@ public class AttendanceView : UserControl
         IStudentRepository studentRepo,
         ISchoolClassRepository classRepo,
         IFieldRepository fieldRepo,
-        ISettingRepository? settingRepo = null)
+        ISettingRepository? settingRepo = null,
+        IEnterpriseRepository? enterpriseRepo = null)
     {
         _attendanceRepo = attendanceRepo;
         _studentRepo = studentRepo;
         _classRepo = classRepo;
         _fieldRepo = fieldRepo;
         _settingRepo = settingRepo;
+        _enterpriseRepo = enterpriseRepo;
 
         InitializeComponent();
         _ = LoadDataAsync();
@@ -763,6 +768,7 @@ public class AttendanceView : UserControl
                 .ThenBy(s => FeeCalculator.ParseStudentNumber(s.StudentNumber))
                 .ToList();
             _allClasses = (await _classRepo.GetAllAsync()).OrderBy(c => c.Name).ToList();
+            _allEnterprises = _enterpriseRepo != null ? (await _enterpriseRepo.GetAllAsync()).ToList() : [];
             var fields = (await _fieldRepo.GetAllAsync()).OrderBy(f => f.Name).ToList();
 
             _cmbFilterField.Items.Clear();
@@ -1174,10 +1180,12 @@ public class AttendanceView : UserControl
         try
         {
             _attendanceCache.Clear();
+            _attendanceDayCountCache.Clear();
             var entries = await _attendanceRepo.GetForMonthAsync(_selectedMonth.Year, _selectedMonth.Month);
             foreach (var e in entries)
             {
                 _attendanceCache[(e.StudentId, e.DayOfMonth)] = e.Code;
+                _attendanceDayCountCache[(e.StudentId, e.DayOfMonth)] = e.DayCount;
             }
             ApplyFilter();
         }
@@ -1291,15 +1299,16 @@ public class AttendanceView : UserControl
 
                 if (!isOutside)
                 {
+                    decimal? dc = _attendanceDayCountCache.TryGetValue((s.Id, d), out var valDc) ? valDc : null;
                     if (MebKoordinatorluk.Core.Services.AttendanceCodeHelper.IsUnexcused(code))
                     {
-                        double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(code);
+                        double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(code, dc);
                         countD += days;
                         totalAbsentDays += days;
                     }
                     else if (MebKoordinatorluk.Core.Services.AttendanceCodeHelper.IsExcused(code))
                     {
-                        double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(code);
+                        double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(code, dc);
                         countI += days;
                         totalAbsentDays += days;
                     }
@@ -1313,6 +1322,15 @@ public class AttendanceView : UserControl
             var rowIndex = _grid.Rows.Add(rowValues.ToArray());
             _grid.Rows[rowIndex].Height = 42;
             _grid.Rows[rowIndex].Tag = s;
+
+            for (int d = 1; d <= daysInMonth; d++)
+            {
+                if (_attendanceDayCountCache.TryGetValue((s.Id, d), out var dc) && dc.HasValue && dc.Value > 0 && dc.Value < 1.0m)
+                {
+                    var cell = _grid.Rows[rowIndex].Cells[$"colDay_{d}"];
+                    cell.ToolTipText = $"{cell.Value} — {dc.Value:0.#} Gün (Yarım Gün)";
+                }
+            }
         }
         CenterGrid();
         UpdateSelectedCountLabel();
@@ -1355,6 +1373,8 @@ public class AttendanceView : UserControl
 
         var val = row.Cells[e.ColumnIndex].Value?.ToString()?.Trim().ToUpperInvariant() ?? "";
         _attendanceCache[(student.Id, dayIndex)] = val;
+        _attendanceDayCountCache.Remove((student.Id, dayIndex));
+        row.Cells[e.ColumnIndex].ToolTipText = string.Empty;
 
         // Canlı toplam hücrelerini güncelle
         double countD = 0, countI = 0;
@@ -1367,15 +1387,16 @@ public class AttendanceView : UserControl
             if (IsDateOutsideSgkPeriod(student, date)) continue;
 
             var c = row.Cells[dayColName].Value?.ToString()?.Trim().ToUpperInvariant() ?? "";
+            decimal? dc = _attendanceDayCountCache.TryGetValue((student.Id, d), out var valDc) ? valDc : null;
             if (MebKoordinatorluk.Core.Services.AttendanceCodeHelper.IsUnexcused(c))
             {
-                double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(c);
+                double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(c, dc);
                 countD += days;
                 totalAbsentDays += days;
             }
             else if (MebKoordinatorluk.Core.Services.AttendanceCodeHelper.IsExcused(c))
             {
-                double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(c);
+                double days = MebKoordinatorluk.Core.Services.AttendanceCodeHelper.GetAbsenceDays(c, dc);
                 countI += days;
                 totalAbsentDays += days;
             }
@@ -2267,6 +2288,7 @@ public class AttendanceView : UserControl
                 string nameStr = GetCell(colName);
                 string dateStr = GetCell(colDate);
                 string typeStr = GetCell(colType);
+                string dayCountStr = GetCell(colDayCount);
 
                 if (string.IsNullOrWhiteSpace(rawNumStr) && string.IsNullOrWhiteSpace(dateStr))
                     continue;
@@ -2312,20 +2334,63 @@ public class AttendanceView : UserControl
                     continue; // Seçili sistem ayına ait olmayan tarihleri atla
                 }
 
-                // Türüne Göre Devamsızlık Girişi (L sütunundaki koda göre)
+                // Türüne Göre Devamsızlık Girişi (L sütunundaki koda ve N sütunundaki GÜN SAYISI'na göre)
                 string code = typeStr.ToUpperInvariant();
                 if (string.IsNullOrWhiteSpace(code)) code = "D";
 
-                int day = dt.Value.Day;
-                _attendanceCache[(student.Id, day)] = code;
-                entriesToSave.Add(new AttendanceEntry
+                decimal? parsedDayCount = null;
+                if (!string.IsNullOrWhiteSpace(dayCountStr))
                 {
-                    StudentId = student.Id,
-                    Year = dt.Value.Year,
-                    Month = dt.Value.Month,
-                    DayOfMonth = day,
-                    Code = code
-                });
+                    var normDc = dayCountStr.Replace("\u00A0", " ").Trim().Replace(',', '.');
+                    if (decimal.TryParse(normDc, NumberStyles.Any, CultureInfo.InvariantCulture, out var dcVal) && dcVal > 0)
+                    {
+                        parsedDayCount = dcVal;
+                    }
+                }
+
+                if (parsedDayCount.HasValue && parsedDayCount.Value > 1.0m)
+                {
+                    // Çok günlük kayıt (ör. İ 3.0, S 4.0): Başlangıç tarihinden itibaren hafta sonlarını atlayarak ardışık iş günlerine dağıt
+                    int targetDays = (int)Math.Ceiling(parsedDayCount.Value);
+                    int marked = 0;
+                    var curDate = dt.Value.Date;
+                    while (marked < targetDays && curDate.Year == _selectedMonth.Year && curDate.Month == _selectedMonth.Month)
+                    {
+                        if (curDate.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
+                        {
+                            _attendanceCache[(student.Id, curDate.Day)] = code;
+                            _attendanceDayCountCache[(student.Id, curDate.Day)] = null;
+                            entriesToSave.Add(new AttendanceEntry
+                            {
+                                StudentId = student.Id,
+                                Year = curDate.Year,
+                                Month = curDate.Month,
+                                DayOfMonth = curDate.Day,
+                                Code = code,
+                                DayCount = null
+                            });
+                            marked++;
+                        }
+                        curDate = curDate.AddDays(1);
+                    }
+                }
+                else
+                {
+                    // Tek günlük (1.0) veya yarım günlük (0.5) kayıt: Ekranda yine code (İ, S vb.) yazar, DayCount arka planda 0.5 tutulur
+                    decimal? customDc = (parsedDayCount.HasValue && parsedDayCount.Value < 1.0m) ? parsedDayCount.Value : null;
+                    int day = dt.Value.Day;
+                    _attendanceCache[(student.Id, day)] = code;
+                    _attendanceDayCountCache[(student.Id, day)] = customDc;
+                    entriesToSave.Add(new AttendanceEntry
+                    {
+                        StudentId = student.Id,
+                        Year = dt.Value.Year,
+                        Month = dt.Value.Month,
+                        DayOfMonth = day,
+                        Code = code,
+                        DayCount = customDc
+                    });
+                }
                 successCount++;
             }
 
@@ -2656,10 +2721,113 @@ public class AttendanceView : UserControl
             return;
         }
 
-        var pd = AttendancePrintHelper.CreatePrintDocument(_grid, _selectedMonth, _appSettings);
+        var signOptions = PromptSignatureOptions();
+        if (signOptions == null) return;
+
+        var pd = AttendancePrintHelper.CreatePrintDocument(_grid, _selectedMonth, _appSettings, signOptions);
         string subtitle = _cmbFilterClass.SelectedIndex > 0
             ? $"{_cmbFilterClass.SelectedItem} — {_selectedMonth:MMMM yyyy} ({selectedCount} Öğrenci)"
             : $"Tüm Sınıflar — {_selectedMonth:MMMM yyyy} ({selectedCount} Öğrenci)";
         PrintPreviewHelper.ShowPreview(pd, $"Resmi Devam-Devamsızlık Çizelgesi — {subtitle}", this);
+    }
+
+    private AttendancePrintSignatureOptions? PromptSignatureOptions()
+    {
+        var selectedEnterpriseIds = _grid.Rows.Cast<DataGridViewRow>()
+            .Where(r => !r.IsNewRow && (!_grid.Columns.Contains("colSelect") || r.Cells["colSelect"].Value is true))
+            .Select(r => (r.Tag as Student)?.EnterpriseId)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        string autoEnterpriseAuth = string.Empty;
+        if (selectedEnterpriseIds.Count == 1)
+        {
+            var ent = _allEnterprises.FirstOrDefault(e => e.Id == selectedEnterpriseIds[0]);
+            if (ent != null)
+            {
+                autoEnterpriseAuth = !string.IsNullOrWhiteSpace(ent.ContactPerson)
+                    ? ent.ContactPerson.Trim()
+                    : (ent.MasterTrainerName?.Trim() ?? string.Empty);
+            }
+        }
+
+        using var dlg = new Form
+        {
+            Text = "Yazdırma İmza Seçenekleri",
+            Size = new Size(370, 290),
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            BackColor = Color.White,
+            Font = new Font("Segoe UI", 9.5f)
+        };
+
+        var lblDesc = new Label
+        {
+            Text = "Çizelge altında yer alacak imza alanlarını seçiniz:",
+            Location = new Point(20, 16),
+            AutoSize = true,
+            ForeColor = Color.FromArgb(51, 65, 85),
+            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+        };
+
+        var chkTeacher = new CheckBox { Text = "Koordinatör Öğretmen", Checked = true, Location = new Point(24, 48), AutoSize = true };
+        var chkEnterprise = new CheckBox { Text = "İşletme Yetkilisi (Kaşe / İmza)", Checked = false, Location = new Point(24, 76), AutoSize = true };
+        var txtEnterpriseAuth = new TextBox
+        {
+            Text = autoEnterpriseAuth,
+            PlaceholderText = "İşletme Yetkilisi Adı Soyadı (isteğe bağlı)",
+            Location = new Point(44, 102),
+            Width = 286,
+            Enabled = false
+        };
+        chkEnterprise.CheckedChanged += (_, _) => txtEnterpriseAuth.Enabled = chkEnterprise.Checked;
+
+        var chkVice = new CheckBox { Text = "Koordinatör Müdür Yardımcısı", Checked = true, Location = new Point(24, 134), AutoSize = true };
+        var chkPrincipal = new CheckBox { Text = "Okul Müdürü", Checked = true, Location = new Point(24, 162), AutoSize = true };
+
+        var btnOk = new Button
+        {
+            Text = "🖨️ Önizle / Yazdır",
+            DialogResult = DialogResult.OK,
+            Location = new Point(116, 204),
+            Size = new Size(134, 34),
+            BackColor = Color.FromArgb(37, 99, 235),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold)
+        };
+        btnOk.FlatAppearance.BorderSize = 0;
+
+        var btnCancel = new Button
+        {
+            Text = "İptal",
+            DialogResult = DialogResult.Cancel,
+            Location = new Point(258, 204),
+            Size = new Size(74, 34),
+            BackColor = Color.FromArgb(241, 245, 249),
+            ForeColor = Color.FromArgb(51, 65, 85),
+            FlatStyle = FlatStyle.Flat
+        };
+        btnCancel.FlatAppearance.BorderSize = 0;
+
+        dlg.Controls.AddRange([lblDesc, chkTeacher, chkEnterprise, txtEnterpriseAuth, chkVice, chkPrincipal, btnOk, btnCancel]);
+        dlg.AcceptButton = btnOk;
+        dlg.CancelButton = btnCancel;
+
+        if (dlg.ShowDialog(this) != DialogResult.OK)
+            return null;
+
+        return new AttendancePrintSignatureOptions
+        {
+            IncludeCoordinatorTeacher = chkTeacher.Checked,
+            IncludeEnterpriseAuthorized = chkEnterprise.Checked,
+            EnterpriseAuthorizedName = txtEnterpriseAuth.Text,
+            IncludeVicePrincipal = chkVice.Checked,
+            IncludePrincipal = chkPrincipal.Checked
+        };
     }
 }

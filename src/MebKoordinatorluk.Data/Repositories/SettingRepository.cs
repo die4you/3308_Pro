@@ -81,6 +81,7 @@ public class SettingRepository : ISettingRepository
         if (dict.TryGetValue("PrincipalName", out val)) settings.PrincipalName = val;
         if (dict.TryGetValue("VicePrincipalName", out val)) settings.VicePrincipalName = val;
         if (dict.TryGetValue("IncludeSaturday", out val) && bool.TryParse(val, out var bVal)) settings.IncludeSaturday = bVal;
+        if (dict.TryGetValue("AutoCheckUpdates", out val) && bool.TryParse(val, out var autoUpd)) settings.AutoCheckUpdates = autoUpd;
         if (dict.TryGetValue("MaxHoursPerTeacher", out val) && int.TryParse(val, out var iVal)) settings.MaxHoursPerTeacher = iVal;
         if (dict.TryGetValue("MinimumWage", out val) && decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var dVal)) settings.MinimumWage = dVal;
         if (dict.TryGetValue("GrossMinimumWage", out val) && decimal.TryParse(val, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out var grossVal)) settings.GrossMinimumWage = grossVal;
@@ -148,6 +149,7 @@ public class SettingRepository : ISettingRepository
         await SetValueAsync("PrincipalName", settings.PrincipalName);
         await SetValueAsync("VicePrincipalName", settings.VicePrincipalName);
         await SetValueAsync("IncludeSaturday", settings.IncludeSaturday.ToString().ToLowerInvariant());
+        await SetValueAsync("AutoCheckUpdates", settings.AutoCheckUpdates.ToString().ToLowerInvariant());
         await SetValueAsync("MaxHoursPerTeacher", settings.MaxHoursPerTeacher.ToString());
         await SetValueAsync("MinimumWage", settings.MinimumWage.ToString(System.Globalization.CultureInfo.InvariantCulture));
         await SetValueAsync("GrossMinimumWage", settings.GrossMinimumWage.ToString(System.Globalization.CultureInfo.InvariantCulture));

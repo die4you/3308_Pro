@@ -142,6 +142,36 @@ public class MainForm : Form
         InitializeComponent();
         SwitchTab("dashboard");
         _ = InitializeLicenseAndHeartbeatAsync();
+        _ = CheckForUpdatesOnStartupAsync();
+    }
+
+    private async Task CheckForUpdatesOnStartupAsync()
+    {
+        try
+        {
+            await Task.Delay(3500);
+            if (IsDisposed) return;
+
+            var settings = await _settingRepo.GetAppSettingsAsync();
+            if (!settings.AutoCheckUpdates) return;
+
+            var updateService = new MebKoordinatorluk.Core.Services.GitHubUpdateService();
+            var result = await updateService.CheckForUpdatesAsync();
+            if (!result.Success || !result.IsUpdateAvailable || IsDisposed)
+                return;
+
+            BeginInvoke(new Action(() =>
+            {
+                if (IsDisposed) return;
+                bool isLicensed = _licenseService.CurrentLicense.IsActive;
+                using var dlg = new Dialogs.UpdateAvailableDialog(result, updateService, isLicensed);
+                dlg.ShowDialog(this);
+            }));
+        }
+        catch
+        {
+            // Sessiz kontrol: internet yoksa veya hata oluşursa kullanıcıyı rahatsız etme
+        }
     }
 
     private void InitializeComponent()
@@ -919,9 +949,9 @@ public class MainForm : Form
             "distribution" => _distributionView ??= new DistributionView(_studentRepo, _teacherRepo, _enterpriseRepo, _groupRepo, _settingRepo, _classRepo),
             "forms" => _formsView ??= new FormsView(_teacherRepo, _studentRepo, _enterpriseRepo, _settingRepo, _licenseService),
             "coordinator-docs" or "coordinator-daily-docs" or "coordinator-attendance-docs" => _coordinatorDocsView ??= new CoordinatorDocsView(_teacherRepo, _studentRepo, _enterpriseRepo, _classRepo, _fieldRepo, _settingRepo, _attendanceRepo, _holidayRepo),
-            "attendance" => _attendanceView ??= new AttendanceView(_attendanceRepo, _studentRepo, _classRepo, _fieldRepo, _settingRepo),
+            "attendance" => _attendanceView ??= new AttendanceView(_attendanceRepo, _studentRepo, _classRepo, _fieldRepo, _settingRepo, _enterpriseRepo),
             "documents" => _documentsView ??= new DocumentsView(_docRepo, _teacherRepo, _enterpriseRepo, _studentRepo, _fieldRepo, _settingRepo, _holidayRepo, _placementRepo),
-            "fees" => _feesView ??= new FeesView(_studentRepo, _attendanceRepo, _classRepo, _enterpriseRepo, _settingRepo, _receiptRepo),
+            "fees" => _feesView ??= new FeesView(_studentRepo, _attendanceRepo, _classRepo, _enterpriseRepo, _settingRepo, _receiptRepo, _placementRepo),
             "settings" or "settings-school" => _settingsView ??= new SettingsView(_settingRepo, _userRepo, SwitchTab, _backupService, _licenseService),
             "settings-insurance" => _insuranceSettingsView ??= new InsuranceSettingsView(_settingRepo),
             "settings-users" => _usersView ??= new UsersView(_userRepo, _teacherRepo, _settingRepo),

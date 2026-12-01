@@ -1,4 +1,5 @@
 using MebKoordinatorluk.Core.Entities;
+using MebKoordinatorluk.Core.Enums;
 using MebKoordinatorluk.Core.Services;
 using Xunit;
 
@@ -652,6 +653,182 @@ public class FeeCalculatorTests
         var row3 = summary.Rows.First(r => r.Student.Id == 3);
         Assert.Equal(0m, row3.DevletKatkisi);
         Assert.Equal(8400m, row3.IsletmeMaliyeti);
+    }
+
+    [Fact]
+    public void CalculateMonthlyFees_MidMonthEnterpriseTransfer_ShouldSplitIntoTwoRowsAndPreserveHistoricalMonth()
+    {
+        // Arrange
+        const decimal minWage = 28000m; // %30 -> 8.400 TL, günlük 280 TL
+        var entA = new Enterprise { Id = 10, Name = "Eski İşletme A", EmployeeCount = 5 };
+        var entB = new Enterprise { Id = 20, Name = "Yeni İşletme B", EmployeeCount = 30 };
+        var student = new Student
+        {
+            Id = 1,
+            StudentNumber = "101",
+            FirstName = "Ahmet",
+            LastName = "Yılmaz",
+            Classroom = "12-A",
+            EducationType = "Örgün Eğitim",
+            FeeCategory = "kat1",
+            EnterpriseId = 20, // Güncel işletmesi B
+            IsActive = true
+        };
+
+        var placements = new List<StudentPlacement>
+        {
+            new()
+            {
+                Id = 1,
+                StudentId = 1,
+                EnterpriseId = 10,
+                StartDate = new DateTime(2024, 9, 15),
+                EndDate = new DateTime(2024, 11, 14),
+                Status = PlacementStatus.Tamamlandi
+            },
+            new()
+            {
+                Id = 2,
+                StudentId = 1,
+                EnterpriseId = 20,
+                StartDate = new DateTime(2024, 11, 15),
+                Status = PlacementStatus.Aktif
+            }
+        };
+
+        // Kasım 2024'te sadece 5 Kasım Salı günü 'D' (Devamsızlık); diğer günler varsayılan devam kabul edilir
+        var attendance = new List<AttendanceEntry>
+        {
+            new()
+            {
+                StudentId = 1,
+                Year = 2024,
+                Month = 11,
+                DayOfMonth = 5,
+                Code = "D"
+            }
+        };
+
+        // Act: Kasım 2024 (nakil ayı)
+        var novSummary = FeeCalculator.CalculateMonthlyFees(
+            2024, 11, minWage,
+            [student], [entA, entB], attendance,
+            placements: placements);
+
+        // Assert: 2 ayrı bordro satırı
+        Assert.Equal(2, novSummary.Rows.Count);
+
+        var rowA = novSummary.Rows[0];
+        Assert.Equal("Eski İşletme A", rowA.EnterpriseName);
+        Assert.Equal(3920m, rowA.FullWage); // 14 * 280
+        Assert.Equal(280m, rowA.KesintiTutari); // 5 Kasım devamsızlığı A'dan kesilir
+        Assert.Equal(3640m, rowA.OdenecekTutar);
+        Assert.Equal(13m, rowA.DevamGunSayisi);
+        Assert.Equal(1m, rowA.DevamsizGunSayisi);
+
+        var rowB = novSummary.Rows[1];
+        Assert.Equal("Yeni İşletme B", rowB.EnterpriseName);
+        Assert.Equal(4480m, rowB.FullWage); // 16 * 280
+        Assert.Equal(0m, rowB.KesintiTutari);
+        Assert.Equal(4480m, rowB.OdenecekTutar);
+        Assert.Equal(16m, rowB.DevamGunSayisi);
+
+        Assert.Equal(8400m, novSummary.TotalGross);
+
+        // Act: Ekim 2024 (nakil öncesi ay -> sadece Eski İşletme A görünmeli)
+        var octSummary = FeeCalculator.CalculateMonthlyFees(
+            2024, 10, minWage,
+            [student], [entA, entB], new List<AttendanceEntry>(),
+            placements: placements);
+
+        Assert.Single(octSummary.Rows);
+        Assert.Equal("Eski İşletme A", octSummary.Rows[0].EnterpriseName);
+        Assert.Equal(8400m, octSummary.Rows[0].FullWage);
+    }
+
+    [Fact]
+    public void CalculateMonthlyFees_MidMonthTransferIn31DayMonth_ShouldCapTotalDaysAt30()
+    {
+        // Arrange
+        const decimal minWage = 28000m; // %30 -> 8.400 TL
+        var entA = new Enterprise { Id = 10, Name = "İşletme A" };
+        var entB = new Enterprise { Id = 20, Name = "İşletme B" };
+        var student = new Student
+        {
+            Id = 1,
+            StudentNumber = "101",
+            FirstName = "Mehmet",
+            LastName = "Kaya",
+            Classroom = "12-A",
+            EducationType = "Örgün Eğitim",
+            FeeCategory = "kat1",
+            EnterpriseId = 20,
+            IsActive = true
+        };
+
+        var placements = new List<StudentPlacement>
+        {
+            new() { Id = 1, StudentId = 1, EnterpriseId = 10, StartDate = new DateTime(2024, 9, 1), EndDate = new DateTime(2024, 10, 15), Status = PlacementStatus.Tamamlandi },
+            new() { Id = 2, StudentId = 1, EnterpriseId = 20, StartDate = new DateTime(2024, 10, 16), Status = PlacementStatus.Aktif }
+        };
+
+        // Act
+        var summary = FeeCalculator.CalculateMonthlyFees(2024, 10, minWage, [student], [entA, entB], new List<AttendanceEntry>(), placements: placements);
+
+        // Assert: Toplam gün 30'u aşmamalı (15 + 15 = 30 gün -> 8.400 TL)
+        Assert.Equal(2, summary.Rows.Count);
+        Assert.Equal(15m, summary.Rows[0].DevamGunSayisi);
+        Assert.Equal(15m, summary.Rows[1].DevamGunSayisi);
+        Assert.Equal(8400m, summary.TotalGross);
+    }
+
+    [Fact]
+    public void AttendanceCodeHelper_CustomHalfDayCountForExcusedCodes_ShouldDeductPayrollButNotSgk()
+    {
+        Assert.Equal(0.5, AttendanceCodeHelper.GetAbsenceDays("İ", 0.5m));
+        Assert.Equal(0.5, AttendanceCodeHelper.GetAbsenceDays("S", 0.5m));
+        Assert.Equal(0.0, AttendanceCodeHelper.GetSgkAbsenceDays("İ", 0.5m));
+        Assert.Equal(0.0, AttendanceCodeHelper.GetSgkAbsenceDays("S", 0.5m));
+    }
+
+    [Fact]
+    public void CalculateMonthlyFees_HalfDayExcusedWithDayCount_ShouldRespectIgnoreHalfDayDeduction()
+    {
+        // Arrange
+        const decimal minWage = 28000m; // %30 -> 8.400 TL, günlük 280 TL
+        var student = new Student
+        {
+            Id = 1,
+            StudentNumber = "101",
+            FirstName = "Zeynep",
+            LastName = "Demir",
+            Classroom = "12-A",
+            EducationType = "Örgün Eğitim",
+            FeeCategory = "kat1",
+            IsActive = true
+        };
+
+        var attendance = new List<AttendanceEntry>
+        {
+            new() { StudentId = 1, Year = 2024, Month = 10, DayOfMonth = 2, Code = "İ", DayCount = 0.5m },
+            new() { StudentId = 1, Year = 2024, Month = 10, DayOfMonth = 3, Code = "S", DayCount = 0.5m }
+        };
+
+        var clsWithDeduction = new SchoolClass { Name = "12-A", IgnoreHalfDayDeduction = false };
+        var clsWithoutDeduction = new SchoolClass { Name = "12-A", IgnoreHalfDayDeduction = true };
+
+        // Act
+        var summaryWithDeduction = FeeCalculator.CalculateMonthlyFees(
+            2024, 10, minWage, [student], [], attendance, classes: [clsWithDeduction]);
+        var summaryWithoutDeduction = FeeCalculator.CalculateMonthlyFees(
+            2024, 10, minWage, [student], [], attendance, classes: [clsWithoutDeduction]);
+
+        // Assert
+        Assert.Equal(1.0m, summaryWithDeduction.Rows[0].DevamsizGunSayisi);
+        Assert.Equal(280m, summaryWithDeduction.Rows[0].KesintiTutari);
+
+        Assert.Equal(0m, summaryWithoutDeduction.Rows[0].DevamsizGunSayisi);
+        Assert.Equal(0m, summaryWithoutDeduction.Rows[0].KesintiTutari);
     }
 }
 

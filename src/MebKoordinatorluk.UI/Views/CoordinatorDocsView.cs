@@ -550,7 +550,7 @@ public class CoordinatorDocsView : UserControl
 
                 if (unexcused || excused)
                 {
-                    double days = AttendanceCodeHelper.GetAbsenceDays(e.Code);
+                    double days = AttendanceCodeHelper.GetAbsenceDays(e.Code, e.DayCount);
                     if (!_studentMonthlyAbsenceMap.ContainsKey(e.StudentId))
                         _studentMonthlyAbsenceMap[e.StudentId] = 0;
                     _studentMonthlyAbsenceMap[e.StudentId] += days;
