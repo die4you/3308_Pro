@@ -43,7 +43,7 @@ public static class LicenseHeartbeatService
                 daysLeft = license.RemainingDays,
                 studentCount = studentCount,
                 enterpriseCount = enterpriseCount,
-                version = "3308 Pro v3.2"
+                version = $"3308 Pro v{GitHubUpdateService.CurrentVersion}"
             };
 
             var json = JsonSerializer.Serialize(payload);
@@ -153,7 +153,7 @@ public static class LicenseHeartbeatService
                 schoolName = !string.IsNullOrWhiteSpace(schoolName) ? schoolName : "-",
                 cityDistrict = !string.IsNullOrWhiteSpace(cityDistrict) ? cityDistrict : "-",
                 licenseStatus = licenseStatus,
-                version = "3308 Pro v3.2",
+                version = $"3308 Pro v{GitHubUpdateService.CurrentVersion}",
                 sentAt = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss")
             };
 
